@@ -42,17 +42,19 @@ From the 3.2M-parameter `mac` model (validation loss 1.63), temperature 0.75, un
 نامہ کر آن دل کی پیر کند ہے تو پیر
 ```
 
-The words are real Urdu and the lines have the length and feel of a misra, but the meaning wanders. That's expected from a model that has only ever seen 2.3 million characters and knows nothing but next-character prediction. The 10.8M `full` model trained on Colab does better.
+The words are real Urdu and the lines have the length and feel of a misra, but the meaning wanders. That's expected from a model that has only ever seen 2.3 million characters and knows nothing but next-character prediction. The 10.8M `full` model trained on Colab does better (validation loss 1.47 vs 1.63).
 
 ## Results
 
 ![training loss](assets/loss-mac.png)
 
-| | `mac` model (3.2M params, Apple M1, 13 minutes) |
-| :--- | :---: |
-| Loss at start (guessing among 56 characters would give 4.03) | 4.05 |
-| Final train loss | 1.60 |
-| Final validation loss | **1.63** |
+| | `mac` model (3.2M params, Apple M1, 13 minutes) | `full` model (10.8M params, Colab T4, 5,000 steps) |
+| :--- | :---: | :---: |
+| Loss at start (guessing among 56 characters would give 4.03) | 4.05 | 4.05 |
+| Final train loss | 1.60 | 1.38 |
+| Final validation loss | 1.63 | **1.474** |
+
+The full model reaches about the same validation loss as Karpathy's identical model on Tiny Shakespeare (1.47). Its Colab session disconnected partway through, and training resumed from the checkpoint in Google Drive at step 4,251.
 
 **Does the poet tag work?** On 500 held-out blocks, `eval_poets.py` gives a loss of **1.672 with the correct poet tag** vs **1.711 with a random wrong one**, and the correct tag wins on **67%** of blocks. The attention viewer agrees: near the start of a poem, the last layer puts about 40% of its attention on the poet tag.
 
