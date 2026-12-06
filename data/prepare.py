@@ -1,0 +1,305 @@
+"""
+Build the Shayar-GPT training data.
+
+Sources (both trace back to Rekhta, https://www.rekhta.org):
+  1. Hugging Face dataset Khurram123/urdu-poetry-mega-corpus (couplets with poet names)
+  2. GitHub amir9ume/urdu_ghazals_rekhta (full ghazals, MIT license)
+
+Output (next to this file):
+  train.bin, val.bin  token ids as uint16
+  meta.pkl            vocab (stoi, itos) and poet list
+
+Every block of training text looks like:
+
+    <غالب>
+    first misra of couplet 1
+    second misra of couplet 1
+    first misra of couplet 2
+    ...
+
+with a blank line between blocks.
+
+Run:  python data/prepare.py
+"""
+
+import json
+import os
+import pickle
+import random
+import re
+import subprocess
+import unicodedata
+import zipfile
+from collections import Counter, defaultdict
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RAW = os.path.join(HERE, "raw")
+REKHTA_REPO = "https://github.com/amir9ume/urdu_ghazals_rekhta.git"
+HF_DATASET = "Khurram123/urdu-poetry-mega-corpus"
+
+COUPLETS_PER_BLOCK = 5
+MIN_CHAR_COUNT = 30        # couplets containing rarer characters are dropped as noise
+MIN_POET_COUPLETS = 300    # poets with fewer couplets are still trained on, but not offered in the demo
+SEED = 1337
+
+# canonical poet id -> (Urdu tag used in the text, English display name)
+POETS = {
+    "ghalib": ("غالب", "Mirza Ghalib"),
+    "iqbal": ("اقبال", "Allama Iqbal"),
+    "faiz": ("فیض", "Faiz Ahmad Faiz"),
+    "meer": ("میر", "Meer Taqi Meer"),
+    "jaun": ("جون ایلیا", "Jaun Elia"),
+    "faraz": ("فراز", "Ahmad Faraz"),
+    "parveen": ("پروین شاکر", "Parveen Shakir"),
+    "riaz": ("ریاض خیرآبادی", "Riyaz Khairabadi"),
+    "nazeer": ("نظیر اکبرآبادی", "Nazeer Akbarabadi"),
+    "aatish": ("آتش", "Haidar Ali Aatish"),
+    "zafar_iqbal": ("ظفر اقبال", "Zafar Iqbal"),
+    "firaq": ("فراق", "Firaq Gorakhpuri"),
+    "siraj": ("سراج", "Siraj Aurangabadi"),
+    "akbar": ("اکبر الہ آبادی", "Akbar Allahabadi"),
+    "qateel": ("قتیل شفائی", "Qateel Shifai"),
+    "momin": ("مومن", "Momin Khan Momin"),
+    "hasrat": ("حسرت موہانی", "Hasrat Mohani"),
+    "munir": ("منیر نیازی", "Munir Niazi"),
+    "ameer_minai": ("امیر مینائی", "Ameer Minai"),
+    "nida": ("ندا فاضلی", "Nida Fazli"),
+    "bahadur_shah": ("بہادر شاہ ظفر", "Bahadur Shah Zafar"),
+    "rahat": ("راحت اندوری", "Rahat Indori"),
+    "ada": ("ادا جعفری", "Ada Jafri"),
+    "dagh": ("داغ", "Dagh Dehlvi"),
+    "habib": ("حبیب جالب", "Habib Jalib"),
+    "javed": ("جاوید اختر", "Javed Akhtar"),
+    "jigar": ("جگر", "Jigar Moradabadi"),
+    "sahir": ("ساحر", "Sahir Ludhianvi"),
+    "waseem": ("وسیم بریلوی", "Waseem Barelvi"),
+    "mohsin": ("محسن نقوی", "Mohsin Naqvi"),
+    "jaan_nisar": ("جاں نثار اختر", "Jaan Nisar Akhtar"),
+    "wali": ("ولی", "Wali Mohammad Wali"),
+    "gulzar": ("گلزار", "Gulzar"),
+    "hali": ("حالی", "Altaf Hussain Hali"),
+    "tabatabai": ("طباطبائی", "Nazm Tabatabai"),
+    "naseer": ("نصیر ترابی", "Naseer Turabi"),
+    "kaifi": ("کیفی اعظمی", "Kaifi Azmi"),
+    "naji": ("ناجی", "Naji Shakir"),
+    "anees": ("انیس", "Meer Anees"),
+    "fahmida": ("فہمیدہ ریاض", "Fahmida Riaz"),
+    "rashid": ("ن م راشد", "Noon Meem Rashid"),
+    "khusrau": ("خسرو", "Ameer Khusrau"),
+}
+
+# poet names as they appear in the Hugging Face corpus (after normalize()) -> poet id
+HF_NAMES = {
+    "Allama Iqbal": "iqbal", "علامہ اقبال": "iqbal",
+    "Meer Taqi Meer": "meer", "میر تقی میر": "meer",
+    "Mirza Ghalib": "ghalib", "مرزا غالب": "ghalib",
+    "ریاضؔ خیرآبادی": "riaz", "ریاض خیرآبادی": "riaz",
+    "نظیر اکبر آبادی": "nazeer",
+    "Jaun Eliya": "jaun", "جون ایلیا": "jaun",
+    "حیدر علی آتش": "aatish",
+    "ظفر اقبال": "zafar_iqbal",
+    "Faraq Ghork Pori": "firaq",
+    "Ahmad Faraz": "faraz", "احمد فراز": "faraz",
+    "سراج اورنگ آبادی": "siraj",
+    "Akbar Allah Abadi": "akbar",
+    "قتیل شفائی": "qateel",
+    "Momin Khan Momin": "momin",
+    "Perveen Shakir": "parveen", "پروین شاکر": "parveen",
+    "Hasrat Mohani": "hasrat",
+    "منیر نیازی": "munir",
+    "Faiz Ahamd Faiz": "faiz", "فیض احمد فیض": "faiz",
+    "Ameer Menai": "ameer_minai",
+    "ندا فاضلی": "nida",
+    "Bahadur Shah Zafar": "bahadur_shah",
+    "Rahat Indori": "rahat",
+    "Ada Jafri": "ada",
+}
+
+# folder names in the Rekhta repo -> poet id
+REKHTA_NAMES = {
+    "ahmad-faraz": "faraz", "akbar-allahabadi": "akbar", "allama-iqbal": "iqbal",
+    "altaf-hussain-hali": "hali", "ameer-khusrau": "khusrau", "bahadur-shah-zafar": "bahadur_shah",
+    "dagh-dehlvi": "dagh", "fahmida-riaz": "fahmida", "faiz-ahmad-faiz": "faiz",
+    "firaq-gorakhpuri": "firaq", "gulzar": "gulzar", "habib-jalib": "habib",
+    "jaan-nisar-akhtar": "jaan_nisar", "jaun-eliya": "jaun", "javed-akhtar": "javed",
+    "jigar-moradabadi": "jigar", "kaifi-azmi": "kaifi", "meer-anees": "anees",
+    "meer-taqi-meer": "meer", "mirza-ghalib": "ghalib", "mohsin-naqvi": "mohsin",
+    "naji-shakir": "naji", "naseer-turabi": "naseer", "nazm-tabatabai": "tabatabai",
+    "nida-fazli": "nida", "noon-meem-rashid": "rashid", "parveen-shakir": "parveen",
+    "sahir-ludhianvi": "sahir", "wali-mohammad-wali": "wali", "waseem-barelvi": "waseem",
+}
+
+# Arabic code points that look identical to Urdu letters but are different characters
+CHAR_MAP = {
+    "ي": "ی", "ى": "ی", "ك": "ک", "ه": "ہ", "ۀ": "ۂ", "ة": "ۃ",
+    "?": "؟", ",": "،", ";": "؛", "٫": "،",
+    "\u00a0": " ", "\u200b": "", "\u200c": "", "\u200d": "", "\u200e": "", "\u200f": "", "\ufeff": "",
+    "\u0640": "",  # tatweel (letter stretching)
+}
+# harakat (short-vowel marks) and other optional diacritics
+DIACRITICS = re.compile("[\u064b-\u0652\u0655-\u065f\u0670\u06d6-\u06ed]")
+ALLOWED = re.compile(r"[^\u0600-\u06ff \n!'\"()\-]")
+
+
+def normalize(s):
+    s = unicodedata.normalize("NFC", s)
+    s = "".join(CHAR_MAP.get(c, c) for c in s)
+    s = unicodedata.normalize("NFC", s)
+    s = DIACRITICS.sub("", s)
+    s = ALLOWED.sub("", s)
+    s = re.sub(r"[ \t]+", " ", s)
+    return s.strip()
+
+
+def normalize_name(s):
+    s = unicodedata.normalize("NFC", s)
+    s = "".join(CHAR_MAP.get(c, c) for c in s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def download():
+    os.makedirs(RAW, exist_ok=True)
+    repo = os.path.join(RAW, "urdu_ghazals_rekhta")
+    if not os.path.isdir(repo):
+        subprocess.run(["git", "clone", "-q", "--depth", "1", REKHTA_REPO, repo], check=True)
+    extracted = os.path.join(repo, "dataset", "dataset")
+    if not os.path.isdir(extracted):
+        with zipfile.ZipFile(os.path.join(repo, "dataset", "dataset.zip")) as z:
+            z.extractall(os.path.join(repo, "dataset"))
+    return extracted
+
+
+def load_hf():
+    """Couplets from the Hugging Face corpus, kept in dataset order (consecutive rows are usually one ghazal)."""
+    from datasets import load_dataset
+    ds = load_dataset(HF_DATASET, split="train", cache_dir=os.path.join(RAW, "hf"))
+    ghazals, current, current_poet = [], [], None
+    unknown = Counter()
+    for row in ds:
+        name = normalize_name(row["poet"] or "")
+        poet = HF_NAMES.get(name)
+        if poet is None:
+            unknown[name] += 1
+            continue
+        couplet = (normalize(row["misra1"] or ""), normalize(row["misra2"] or ""))
+        if poet != current_poet and current:
+            ghazals.append((current_poet, current))
+            current = []
+        current_poet = poet
+        current.append(couplet)
+    if current:
+        ghazals.append((current_poet, current))
+    if unknown:
+        print("  skipped unknown poet names in HF corpus:", dict(unknown))
+    return ghazals
+
+
+def load_rekhta(root):
+    """One ghazal per file; lines alternate first misra / second misra."""
+    ghazals = []
+    for folder in sorted(os.listdir(root)):
+        poet = REKHTA_NAMES.get(folder)
+        ur = os.path.join(root, folder, "ur")
+        if poet is None or not os.path.isdir(ur):
+            continue
+        for fname in sorted(os.listdir(ur)):
+            with open(os.path.join(ur, fname), encoding="utf-8") as f:
+                lines = [normalize(l) for l in f]
+            lines = [l for l in lines if l]
+            couplets = [(lines[i], lines[i + 1]) for i in range(0, len(lines) - 1, 2)]
+            if couplets:
+                ghazals.append((poet, couplets))
+    return ghazals
+
+
+def couplet_key(c):
+    return re.sub(r"\s+", "", c[0] + c[1])
+
+
+def main():
+    rekhta_root = download()
+
+    print("loading sources...")
+    sources = {"rekhta": load_rekhta(rekhta_root), "hf": load_hf()}
+    for name, ghazals in sources.items():
+        print(f"  {name}: {len(ghazals)} ghazal runs, {sum(len(c) for _, c in ghazals)} couplets")
+
+    # Rekhta first so its full ghazals win when the same couplet appears in both sources
+    seen, ghazals = set(), []
+    dropped_dupes = dropped_short = 0
+    for poet, couplets in sources["rekhta"] + sources["hf"]:
+        kept = []
+        for c in couplets:
+            if len(c[0]) < 8 or len(c[1]) < 8:
+                dropped_short += 1
+                continue
+            key = couplet_key(c)
+            if key in seen:
+                dropped_dupes += 1
+                continue
+            seen.add(key)
+            kept.append(c)
+        if kept:
+            ghazals.append((poet, kept))
+    print(f"  dropped {dropped_dupes} duplicate and {dropped_short} too-short couplets")
+
+    counts = Counter()
+    for _, couplets in ghazals:
+        for a, b in couplets:
+            counts.update(a + "\n" + b)
+    rare = {ch for ch, n in counts.items() if n < MIN_CHAR_COUNT}
+    if rare:
+        before = sum(len(c) for _, c in ghazals)
+        ghazals = [(p, [c for c in cs if not (set(c[0] + c[1]) & rare)]) for p, cs in ghazals]
+        ghazals = [(p, cs) for p, cs in ghazals if cs]
+        after = sum(len(c) for _, c in ghazals)
+        print(f"  dropped {before - after} couplets containing rare characters: {sorted(rare)}")
+
+    blocks = []
+    for poet, couplets in ghazals:
+        tag = POETS[poet][0]
+        for i in range(0, len(couplets), COUPLETS_PER_BLOCK):
+            lines = [f"<{tag}>"]
+            for a, b in couplets[i:i + COUPLETS_PER_BLOCK]:
+                lines += [a, b]
+            blocks.append((poet, "\n".join(lines) + "\n\n"))
+
+    random.Random(SEED).shuffle(blocks)
+    n_val = len(blocks) // 10
+    val_text = "".join(text for _, text in blocks[:n_val])
+    train_text = "".join(text for _, text in blocks[n_val:])
+
+    chars = sorted(set(train_text + val_text))
+    stoi = {ch: i for i, ch in enumerate(chars)}
+    itos = {i: ch for i, ch in enumerate(chars)}
+    np.array([stoi[c] for c in train_text], dtype=np.uint16).tofile(os.path.join(HERE, "train.bin"))
+    np.array([stoi[c] for c in val_text], dtype=np.uint16).tofile(os.path.join(HERE, "val.bin"))
+
+    couplets_per_poet = Counter()
+    for poet, couplets in ghazals:
+        couplets_per_poet[poet] += len(couplets)
+    poets = [
+        {"id": p, "tag": POETS[p][0], "name": POETS[p][1], "couplets": n, "in_demo": n >= MIN_POET_COUPLETS}
+        for p, n in couplets_per_poet.most_common()
+    ]
+    meta = {"vocab_size": len(chars), "stoi": stoi, "itos": itos, "poets": poets}
+    with open(os.path.join(HERE, "meta.pkl"), "wb") as f:
+        pickle.dump(meta, f)
+    with open(os.path.join(HERE, "poets.json"), "w", encoding="utf-8") as f:
+        json.dump(poets, f, ensure_ascii=False, indent=1)
+
+    total = sum(couplets_per_poet.values())
+    print(f"\ncouplets: {total}   blocks: {len(blocks)}   poets: {len(poets)}")
+    print(f"characters: train {len(train_text):,}   val {len(val_text):,}")
+    print(f"vocab_size: {len(chars)}")
+    print("vocabulary:", "".join(c if c != "\n" else "⏎" for c in chars))
+    print("\ncouplets per poet:")
+    for p in poets:
+        print(f"  {p['name']:22} {p['tag']:>15}  {p['couplets']:6}{'' if p['in_demo'] else '   (not in demo)'}")
+    print("\nsample block:\n" + blocks[0][1])
+
+
+if __name__ == "__main__":
+    main()

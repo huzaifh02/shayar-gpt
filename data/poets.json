@@ -1,0 +1,296 @@
+[
+ {
+  "id": "iqbal",
+  "tag": "اقبال",
+  "name": "Allama Iqbal",
+  "couplets": 12143,
+  "in_demo": true
+ },
+ {
+  "id": "meer",
+  "tag": "میر",
+  "name": "Meer Taqi Meer",
+  "couplets": 2984,
+  "in_demo": true
+ },
+ {
+  "id": "ghalib",
+  "tag": "غالب",
+  "name": "Mirza Ghalib",
+  "couplets": 1901,
+  "in_demo": true
+ },
+ {
+  "id": "riaz",
+  "tag": "ریاض خیرآبادی",
+  "name": "Riyaz Khairabadi",
+  "couplets": 1686,
+  "in_demo": true
+ },
+ {
+  "id": "nazeer",
+  "tag": "نظیر اکبرآبادی",
+  "name": "Nazeer Akbarabadi",
+  "couplets": 1603,
+  "in_demo": true
+ },
+ {
+  "id": "jaun",
+  "tag": "جون ایلیا",
+  "name": "Jaun Elia",
+  "couplets": 1461,
+  "in_demo": true
+ },
+ {
+  "id": "aatish",
+  "tag": "آتش",
+  "name": "Haidar Ali Aatish",
+  "couplets": 1326,
+  "in_demo": true
+ },
+ {
+  "id": "zafar_iqbal",
+  "tag": "ظفر اقبال",
+  "name": "Zafar Iqbal",
+  "couplets": 1104,
+  "in_demo": true
+ },
+ {
+  "id": "faraz",
+  "tag": "فراز",
+  "name": "Ahmad Faraz",
+  "couplets": 1013,
+  "in_demo": true
+ },
+ {
+  "id": "firaq",
+  "tag": "فراق",
+  "name": "Firaq Gorakhpuri",
+  "couplets": 988,
+  "in_demo": true
+ },
+ {
+  "id": "akbar",
+  "tag": "اکبر الہ آبادی",
+  "name": "Akbar Allahabadi",
+  "couplets": 867,
+  "in_demo": true
+ },
+ {
+  "id": "siraj",
+  "tag": "سراج",
+  "name": "Siraj Aurangabadi",
+  "couplets": 859,
+  "in_demo": true
+ },
+ {
+  "id": "qateel",
+  "tag": "قتیل شفائی",
+  "name": "Qateel Shifai",
+  "couplets": 774,
+  "in_demo": true
+ },
+ {
+  "id": "dagh",
+  "tag": "داغ",
+  "name": "Dagh Dehlvi",
+  "couplets": 706,
+  "in_demo": true
+ },
+ {
+  "id": "momin",
+  "tag": "مومن",
+  "name": "Momin Khan Momin",
+  "couplets": 622,
+  "in_demo": true
+ },
+ {
+  "id": "parveen",
+  "tag": "پروین شاکر",
+  "name": "Parveen Shakir",
+  "couplets": 585,
+  "in_demo": true
+ },
+ {
+  "id": "hasrat",
+  "tag": "حسرت موہانی",
+  "name": "Hasrat Mohani",
+  "couplets": 563,
+  "in_demo": true
+ },
+ {
+  "id": "jigar",
+  "tag": "جگر",
+  "name": "Jigar Moradabadi",
+  "couplets": 543,
+  "in_demo": true
+ },
+ {
+  "id": "munir",
+  "tag": "منیر نیازی",
+  "name": "Munir Niazi",
+  "couplets": 522,
+  "in_demo": true
+ },
+ {
+  "id": "faiz",
+  "tag": "فیض",
+  "name": "Faiz Ahmad Faiz",
+  "couplets": 510,
+  "in_demo": true
+ },
+ {
+  "id": "ameer_minai",
+  "tag": "امیر مینائی",
+  "name": "Ameer Minai",
+  "couplets": 482,
+  "in_demo": true
+ },
+ {
+  "id": "nida",
+  "tag": "ندا فاضلی",
+  "name": "Nida Fazli",
+  "couplets": 471,
+  "in_demo": true
+ },
+ {
+  "id": "bahadur_shah",
+  "tag": "بہادر شاہ ظفر",
+  "name": "Bahadur Shah Zafar",
+  "couplets": 461,
+  "in_demo": true
+ },
+ {
+  "id": "rahat",
+  "tag": "راحت اندوری",
+  "name": "Rahat Indori",
+  "couplets": 409,
+  "in_demo": true
+ },
+ {
+  "id": "ada",
+  "tag": "ادا جعفری",
+  "name": "Ada Jafri",
+  "couplets": 324,
+  "in_demo": true
+ },
+ {
+  "id": "tabatabai",
+  "tag": "طباطبائی",
+  "name": "Nazm Tabatabai",
+  "couplets": 322,
+  "in_demo": true
+ },
+ {
+  "id": "mohsin",
+  "tag": "محسن نقوی",
+  "name": "Mohsin Naqvi",
+  "couplets": 316,
+  "in_demo": true
+ },
+ {
+  "id": "habib",
+  "tag": "حبیب جالب",
+  "name": "Habib Jalib",
+  "couplets": 304,
+  "in_demo": true
+ },
+ {
+  "id": "waseem",
+  "tag": "وسیم بریلوی",
+  "name": "Waseem Barelvi",
+  "couplets": 294,
+  "in_demo": false
+ },
+ {
+  "id": "hali",
+  "tag": "حالی",
+  "name": "Altaf Hussain Hali",
+  "couplets": 291,
+  "in_demo": false
+ },
+ {
+  "id": "javed",
+  "tag": "جاوید اختر",
+  "name": "Javed Akhtar",
+  "couplets": 282,
+  "in_demo": false
+ },
+ {
+  "id": "wali",
+  "tag": "ولی",
+  "name": "Wali Mohammad Wali",
+  "couplets": 276,
+  "in_demo": false
+ },
+ {
+  "id": "jaan_nisar",
+  "tag": "جاں نثار اختر",
+  "name": "Jaan Nisar Akhtar",
+  "couplets": 275,
+  "in_demo": false
+ },
+ {
+  "id": "sahir",
+  "tag": "ساحر",
+  "name": "Sahir Ludhianvi",
+  "couplets": 249,
+  "in_demo": false
+ },
+ {
+  "id": "gulzar",
+  "tag": "گلزار",
+  "name": "Gulzar",
+  "couplets": 214,
+  "in_demo": false
+ },
+ {
+  "id": "naseer",
+  "tag": "نصیر ترابی",
+  "name": "Naseer Turabi",
+  "couplets": 117,
+  "in_demo": false
+ },
+ {
+  "id": "kaifi",
+  "tag": "کیفی اعظمی",
+  "name": "Kaifi Azmi",
+  "couplets": 87,
+  "in_demo": false
+ },
+ {
+  "id": "anees",
+  "tag": "انیس",
+  "name": "Meer Anees",
+  "couplets": 84,
+  "in_demo": false
+ },
+ {
+  "id": "naji",
+  "tag": "ناجی",
+  "name": "Naji Shakir",
+  "couplets": 58,
+  "in_demo": false
+ },
+ {
+  "id": "fahmida",
+  "tag": "فہمیدہ ریاض",
+  "name": "Fahmida Riaz",
+  "couplets": 42,
+  "in_demo": false
+ },
+ {
+  "id": "rashid",
+  "tag": "ن م راشد",
+  "name": "Noon Meem Rashid",
+  "couplets": 31,
+  "in_demo": false
+ },
+ {
+  "id": "khusrau",
+  "tag": "خسرو",
+  "name": "Ameer Khusrau",
+  "couplets": 5,
+  "in_demo": false
+ }
+]

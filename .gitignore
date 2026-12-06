@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+
+# downloaded sources and generated training data
+data/raw/
+data/*.bin
+data/meta.pkl
+
+# training outputs
+out*/
+*.pt
+*.log
+!assets/*.png
