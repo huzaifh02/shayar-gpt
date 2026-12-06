@@ -4,3 +4,6 @@ datasets>=2.14
 matplotlib
 gradio>=4.0
 huggingface_hub
+onnx
+onnxscript
+onnxruntime

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shayar-GPT · شاعر جی پی ٹی</title>
+<meta name="description" content="A GPT built and trained from scratch that writes Urdu poetry in the style of Ghalib, Iqbal, Faiz and more. Runs entirely in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --accent: #be123c; --ink: #1c1917; --muted: #78716c; --line: #e7e5e4; --bg: #fafaf9; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #f5f5f4; --muted: #a8a29e; --line: #44403c; --bg: #1c1917; --card: #292524; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { margin: 0 0 6px; font-size: 30px; font-weight: 600; }
+  h1 .ur { font-family: 'Noto Nastaliq Urdu', serif; font-weight: 400; font-size: 26px; margin-left: 8px; }
+  h2 { font-size: 18px; font-weight: 600; margin: 0 0 6px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; line-height: 1.6; max-width: 760px; }
+  a { color: var(--accent); }
+  .grid { display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  label { display: block; font-size: 13px; font-weight: 500; margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  label .val { float: right; color: var(--muted); font-weight: 400; }
+  select, input[type=text], input[type=number] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--card); color: var(--ink); }
+  input[type=text] { font-family: 'Noto Nastaliq Urdu', serif; direction: rtl; font-size: 16px; line-height: 2; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  button { margin-top: 18px; width: 100%; padding: 11px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: 0.6; cursor: progress; }
+  .urdu { font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif; direction: rtl; text-align: right; }
+  #poem { min-height: 260px; font-size: 26px; line-height: 2.6; }
+  #poem .couplet { margin-bottom: 18px; }
+  #poem .placeholder { font-family: Inter, sans-serif; direction: ltr; text-align: left; font-size: 14px; color: var(--muted); line-height: 1.6; }
+  #status { font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 18px; }
+  .attn-controls { display: grid; grid-template-columns: 1fr 140px 140px; gap: 12px; align-items: end; margin: 12px 0; }
+  @media (max-width: 760px) { .attn-controls { grid-template-columns: 1fr; } }
+  #attn { font-size: 24px; line-height: 2.8; }
+  #attn span { border-radius: 4px; }
+  #attn .focus { outline: 2px solid var(--accent); }
+  #attn .tag { font-size: 16px; padding: 2px 6px; }
+  .note { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  footer { margin-top: 28px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Shayar-GPT <span class="ur">شاعر جی پی ٹی</span></h1>
+  <p class="lead" id="lead">A GPT built and trained from scratch that writes Urdu poetry one character at a time, in the style of the poet you pick. The model runs entirely in your browser.</p>
+
+  <div class="grid">
+    <div class="card">
+      <label for="poet">Poet</label>
+      <select id="poet"></select>
+      <label for="prompt">First line (optional, in Urdu)</label>
+      <input type="text" id="prompt" placeholder="ہزاروں خواہشیں ایسی">
+      <label for="couplets">Couplets <span class="val" id="couplets-val">2</span></label>
+      <input type="range" id="couplets" min="1" max="5" value="2">
+      <label for="temperature">Temperature (creativity) <span class="val" id="temperature-val">0.80</span></label>
+      <input type="range" id="temperature" min="0.3" max="1.5" step="0.05" value="0.8">
+      <label for="topk">Top-k <span class="val" id="topk-val">20</span></label>
+      <input type="range" id="topk" min="1" max="56" value="20">
+      <label for="seed">Seed (0 = random)</label>
+      <input type="number" id="seed" value="0" min="0">
+      <button id="write" disabled>Loading model…</button>
+      <div id="status"></div>
+    </div>
+    <div class="card">
+      <div id="poem" class="urdu"><div class="placeholder">Pick a poet and press <b>Write</b>.</div></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: 20px">
+    <h2>What did the model look at?</h2>
+    <div class="note">Pick a character in the poem to see how much attention it paid to every earlier character, including the poet tag. Darker means more attention. Later characters are invisible to it because of the causal mask.</div>
+    <div class="attn-controls">
+      <div><label for="position">Character position <span class="val" id="position-val"></span></label>
+        <input type="range" id="position" min="1" max="1" value="1" disabled></div>
+      <div><label for="layer">Layer</label><select id="layer"></select></div>
+      <div><label for="head">Head</label><select id="head"></select></div>
+    </div>
+    <div id="attn" class="urdu"></div>
+  </div>
+
+  <footer class="note">
+    Code and training notebook: <a href="https://github.com/huzaifh02/shayar-gpt">github.com/huzaifh02/shayar-gpt</a> ·
+    Weights: <a href="https://huggingface.co/huzaifh02/shayar-gpt">huggingface.co/huzaifh02/shayar-gpt</a> ·
+    Built following Andrej Karpathy's <a href="https://www.youtube.com/watch?v=kCc8FmEb1nY">Let's build GPT</a>.<br>
+    Poetry data: <a href="https://www.rekhta.org">Rekhta</a> via
+    <a href="https://github.com/amir9ume/urdu_ghazals_rekhta">amir9ume/urdu_ghazals_rekhta</a> and
+    <a href="https://huggingface.co/datasets/Khurram123/urdu-poetry-mega-corpus">urdu-poetry-mega-corpus</a>.
+    Generated verse is machine-made and often doesn't scan or make sense.
+  </footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

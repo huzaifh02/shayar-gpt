@@ -98,7 +98,8 @@ def attention_html(state, position, layer_choice, head_choice):
     tag_shade = min(1.0, tag_share / raw.max().item())
 
     out = [f"<div><span class='tag' style='background: rgba(225,29,72,{tag_shade:.2f})'>"
-           f"{html.escape(tag)}</span> <span class='note'>{tag_share * 100:.0f}% of attention</span></div><div>"]
+           f"{html.escape(tag)}</span> <span class='note' dir='ltr' style='display: inline-block'>"
+           f"{tag_share * 100:.0f}% of attention</span></div><div>"]
     for i in range(n_header, pos + 1):
         ch = text[i]
         if ch == "\n":
