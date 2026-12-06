@@ -13,9 +13,14 @@ import argparse
 import os
 import tempfile
 
-import gradio
 import torch
 from huggingface_hub import HfApi
+
+try:
+    import gradio
+    GRADIO_VERSION = gradio.__version__
+except ImportError:
+    GRADIO_VERSION = "6.33.0"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GITHUB_URL = "https://github.com/huzaifh02/shayar-gpt"
@@ -98,7 +103,7 @@ def main():
         print(f"model: https://huggingface.co/{model_repo}")
 
         api.create_repo(space_repo, repo_type="space", space_sdk="gradio", exist_ok=True)
-        readme = SPACE_README.format(gradio_version=gradio.__version__, params=params, couplets=couplets,
+        readme = SPACE_README.format(gradio_version=GRADIO_VERSION, params=params, couplets=couplets,
                                      github=GITHUB_URL, model_repo=model_repo)
         requirements = "torch\nnumpy\nhuggingface_hub\n"
         uploads = {"README.md": readme.encode(), "requirements.txt": requirements.encode()}

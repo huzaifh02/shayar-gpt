@@ -23,7 +23,11 @@ def find_checkpoint():
         if path and os.path.exists(path):
             return path
     from huggingface_hub import hf_hub_download
-    return hf_hub_download(MODEL_REPO, "shayar-gpt.pt")
+    from huggingface_hub.utils import EntryNotFoundError
+    try:
+        return hf_hub_download(MODEL_REPO, "shayar-gpt.pt")
+    except EntryNotFoundError:
+        return hf_hub_download(MODEL_REPO, "ckpt.pt")
 
 
 DEVICE = "cpu"
