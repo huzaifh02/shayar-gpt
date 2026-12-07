@@ -28,9 +28,10 @@ export async function nextLogits(ort, session, ids, blockSize) {
   return out.logits.data;
 }
 
-export function sampleToken(logits, temperature, topK, rng) {
+export function sampleToken(logits, temperature, topK, rng, banned = []) {
   const t = Math.max(temperature, 1e-5);
   const scaled = Array.from(logits, (v) => v / t);
+  for (const i of banned) scaled[i] = -Infinity;
   if (topK && topK < scaled.length) {
     const kth = [...scaled].sort((a, b) => b - a)[topK - 1];
     for (let i = 0; i < scaled.length; i++) if (scaled[i] < kth) scaled[i] = -Infinity;
@@ -44,6 +45,14 @@ export function sampleToken(logits, temperature, topK, rng) {
     if (r <= 0) return i;
   }
   return exps.length - 1;
+}
+
+// True if ending the current word now would repeat the same word three times in a row (same as sample.py).
+export function completesWordLoop(text) {
+  const words = text.split("\n").pop().split(" ");
+  const partial = words.pop();
+  const done = words.filter((w) => w);
+  return Boolean(partial) && done.length >= 2 && done.at(-1) === done.at(-2) && done.at(-1) === partial;
 }
 
 export function headerFor(poet) {
@@ -67,23 +76,27 @@ export function parseLines(text, nLines) {
 }
 
 // Yields { lines, done, ids } after every generated character so the page can show the poem as it is written.
+// While lines are still missing, the model may not end the poem early (a blank line) or start a new poet tag.
 export async function* generatePoem({ ort, session, meta, vocab, poet, prompt, couplets, temperature, topK, rng }) {
   const header = headerFor(poet);
   const nLines = 2 * couplets;
   const ids = vocab.encode(header + cleanPrompt(prompt, vocab));
   const newline = vocab.stoi.get("\n");
+  const space = vocab.stoi.get(" ");
+  const tagChars = [vocab.stoi.get("<"), vocab.stoi.get(">")];
   const blockSize = meta.config.block_size;
   let text = ids.slice(header.length).map((i) => vocab.itos[i]).join("");
+  let linesDone = 0;
 
   for (let step = 0; step < nLines * 70; step++) {
     const logits = await nextLogits(ort, session, ids, blockSize);
-    const next = sampleToken(logits, temperature, topK, rng);
+    const banned = ids[ids.length - 1] === newline ? [...tagChars, newline] : [...tagChars];
+    if (completesWordLoop(text)) banned.push(space, newline);
+    const next = sampleToken(logits, temperature, topK, rng, banned);
     ids.push(next);
     text += vocab.itos[next];
-
-    const doubleNewline = next === newline && ids[ids.length - 2] === newline;
-    const completeLines = text.split("\n").length - 1;
-    const finished = doubleNewline || text.includes("<") || (next === newline && completeLines >= nLines);
+    if (next === newline) linesDone++;
+    const finished = linesDone >= nLines;
     yield { lines: parseLines(text, nLines), done: finished, ids };
     if (finished) return;
   }
