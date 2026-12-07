@@ -11,15 +11,21 @@ Output (next to this file):
   train.bin, val.bin  token ids as uint16
   meta.pkl            vocab (stoi, itos) and poet list
 
-Every block of training text looks like:
+Every couplet is preceded by a tag line with the poet and the language (ur or fa), and the last
+couplet of a complete ghazal is marked as the maqta (where poets put their takhallus):
 
-    <غالب>
+    <غالب|ur>
     first misra of couplet 1
     second misra of couplet 1
-    first misra of couplet 2
+    <غالب|ur>
     ...
+    <غالب|ur|مقطع>
+    first misra of the last couplet
+    second misra of the last couplet
 
-with a blank line between blocks.
+Ghazals from the two full-ghazal sources stay whole (one block each); the Hugging Face couplet
+list has no ghazal boundaries, so it is cut into blocks of COUPLETS_PER_BLOCK without a maqta mark.
+Blocks are separated by a blank line.
 
 Run:  python data/prepare.py
 """
@@ -43,7 +49,10 @@ HF_DATASET = "Khurram123/urdu-poetry-mega-corpus"
 PRANJALYA_DATASET = "Pranjalya/ghazals-nazms-shers-rekhta"
 PRANJALYA_FILES = ["rekhta_top_poets_ghazals.json", "rekhta_all_poets_ghazals.json"]
 
-COUPLETS_PER_BLOCK = 5
+FORMAT = 2                 # 1: one <poet> tag per block; 2: <poet|lang> before every couplet, maqta marked
+COUPLETS_PER_BLOCK = 5     # for the Hugging Face couplet list, which has no ghazal boundaries
+MAX_GHAZAL_COUPLETS = 15   # longer poems are split; only their final part gets the maqta mark
+MAQTA = "مقطع"
 MIN_CHAR_COUNT = 30        # couplets containing rarer characters are dropped as noise
 MIN_POET_COUPLETS = 300    # poets with fewer couplets are still trained on, but not offered in the demo
 SEED = 1337
@@ -192,6 +201,23 @@ def normalize(s):
     return s.strip()
 
 
+URDU_ONLY_LETTERS = set("ٹڈڑںےۓ")
+URDU_WORDS = {"ہے", "ہیں", "میں", "کی", "کا", "کے", "کو", "نے", "سے", "نہیں", "تھا", "تھی", "تھے", "ہوں", "یہ", "وہ"}
+PERSIAN_WORDS = {"است", "را", "می", "از", "نیست", "ہست", "چون", "چو", "ز", "بر", "ما", "شد", "کرد", "باشد"}
+
+
+def is_persian(lines):
+    """Persian vs Urdu from Urdu-only letters and common function words of each language."""
+    words = [w.replace("ؔ", "") for l in lines for w in l.split()]
+    urdu = sum(c in URDU_ONLY_LETTERS for l in lines for c in l) + sum(w in URDU_WORDS for w in words)
+    persian = sum(w in PERSIAN_WORDS for w in words)
+    return persian > urdu
+
+
+def tag_line(tag, lang, maqta=False):
+    return f"<{tag}|{lang}|{MAQTA}>" if maqta else f"<{tag}|{lang}>"
+
+
 def normalize_name(s):
     s = unicodedata.normalize("NFC", s)
     s = "".join(CHAR_MAP.get(c, c) for c in s)
@@ -289,9 +315,11 @@ def main():
         print(f"  {name}: {len(ghazals)} ghazal runs, {sum(len(c) for _, c in ghazals)} couplets")
 
     # full-ghazal sources first so they win when the same couplet also appears in the HF couplet list
+    tagged = ([(p, cs, True) for p, cs in sources["rekhta"] + sources["pranjalya"]]
+              + [(p, cs, False) for p, cs in sources["hf"]])
     seen, ghazals = set(), []
     dropped_dupes = dropped_short = 0
-    for poet, couplets in sources["rekhta"] + sources["pranjalya"] + sources["hf"]:
+    for poet, couplets, whole in tagged:
         kept = []
         for c in couplets:
             if len(c[0]) < 8 or len(c[1]) < 8:
@@ -304,28 +332,35 @@ def main():
             seen.add(key)
             kept.append(c)
         if kept:
-            ghazals.append((poet, kept))
+            ghazals.append((poet, kept, whole))
     print(f"  dropped {dropped_dupes} duplicate and {dropped_short} too-short couplets")
 
     counts = Counter()
-    for _, couplets in ghazals:
+    for _, couplets, _ in ghazals:
         for a, b in couplets:
             counts.update(a + "\n" + b)
     rare = {ch for ch, n in counts.items() if n < MIN_CHAR_COUNT}
     if rare:
-        before = sum(len(c) for _, c in ghazals)
-        ghazals = [(p, [c for c in cs if not (set(c[0] + c[1]) & rare)]) for p, cs in ghazals]
-        ghazals = [(p, cs) for p, cs in ghazals if cs]
-        after = sum(len(c) for _, c in ghazals)
+        before = sum(len(c) for _, c, _ in ghazals)
+        ghazals = [(p, [c for c in cs if not (set(c[0] + c[1]) & rare)], w) for p, cs, w in ghazals]
+        ghazals = [(p, cs, w) for p, cs, w in ghazals if cs]
+        after = sum(len(c) for _, c, _ in ghazals)
         print(f"  dropped {before - after} couplets containing rare characters: {sorted(rare)}")
 
     blocks = []
-    for poet, couplets in ghazals:
+    lang_couplets = Counter()
+    for poet, couplets, whole in ghazals:
         tag = POETS[poet][0]
-        for i in range(0, len(couplets), COUPLETS_PER_BLOCK):
-            lines = [f"<{tag}>"]
-            for a, b in couplets[i:i + COUPLETS_PER_BLOCK]:
-                lines += [a, b]
+        size = MAX_GHAZAL_COUPLETS if whole else COUPLETS_PER_BLOCK
+        for start in range(0, len(couplets), size):
+            part = couplets[start:start + size]
+            # per block: the HF source is one long run per poet, mixing Urdu and Persian poems
+            lang = "fa" if is_persian([l for c in part for l in c]) else "ur"
+            lang_couplets[(poet, lang)] += len(part)
+            has_maqta = whole and start + size >= len(couplets)
+            lines = []
+            for j, (a, b) in enumerate(part):
+                lines += [tag_line(tag, lang, maqta=has_maqta and j == len(part) - 1), a, b]
             blocks.append((poet, "\n".join(lines) + "\n\n"))
 
     random.Random(SEED).shuffle(blocks)
@@ -340,27 +375,32 @@ def main():
     np.array([stoi[c] for c in val_text], dtype=np.uint16).tofile(os.path.join(HERE, "val.bin"))
 
     couplets_per_poet = Counter()
-    for poet, couplets in ghazals:
+    for poet, couplets, _ in ghazals:
         couplets_per_poet[poet] += len(couplets)
     poets = [
         {"id": p, "tag": POETS[p][0], "name": POETS[p][1], "couplets": n,
+         "persian_couplets": lang_couplets[(p, "fa")],
          "in_demo": n >= MIN_POET_COUPLETS and p != GENERIC_POET}
         for p, n in couplets_per_poet.most_common()
     ]
-    meta = {"vocab_size": len(chars), "stoi": stoi, "itos": itos, "poets": poets}
+    meta = {"vocab_size": len(chars), "stoi": stoi, "itos": itos, "poets": poets, "format": FORMAT}
     with open(os.path.join(HERE, "meta.pkl"), "wb") as f:
         pickle.dump(meta, f)
     with open(os.path.join(HERE, "poets.json"), "w", encoding="utf-8") as f:
         json.dump(poets, f, ensure_ascii=False, indent=1)
 
     total = sum(couplets_per_poet.values())
-    print(f"\ncouplets: {total}   blocks: {len(blocks)}   poets: {len(poets)}")
+    n_whole = sum(1 for _, _, w in ghazals if w)
+    n_fa = sum(n for (_, lang), n in lang_couplets.items() if lang == "fa")
+    print(f"\ncouplets: {total}   blocks: {len(blocks)}   poets: {len(poets)}   whole ghazals: {n_whole}")
+    print(f"Persian couplets: {n_fa} ({n_fa / total * 100:.1f}%)")
     print(f"characters: train {len(train_text):,}   val {len(val_text):,}")
     print(f"vocab_size: {len(chars)}")
     print("vocabulary:", "".join(c if c != "\n" else "⏎" for c in chars))
     print("\ncouplets per poet:")
     for p in poets:
-        print(f"  {p['name']:22} {p['tag']:>15}  {p['couplets']:6}{'' if p['in_demo'] else '   (not in demo)'}")
+        fa = f"  ({p['persian_couplets']} Persian)" if p["persian_couplets"] else ""
+        print(f"  {p['name']:22} {p['tag']:>15}  {p['couplets']:6}{fa}{'' if p['in_demo'] else '   (not in demo)'}")
     print("\nsample block:\n" + blocks[0][1])
 
 

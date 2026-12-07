@@ -4,6 +4,7 @@
   "tag": "شاعر",
   "name": "Other poets",
   "couplets": 59629,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -11,6 +12,7 @@
   "tag": "اقبال",
   "name": "Allama Iqbal",
   "couplets": 12160,
+  "persian_couplets": 6960,
   "in_demo": true
  },
  {
@@ -18,6 +20,7 @@
   "tag": "میر",
   "name": "Meer Taqi Meer",
   "couplets": 2985,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -25,6 +28,7 @@
   "tag": "غالب",
   "name": "Mirza Ghalib",
   "couplets": 1901,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -32,6 +36,7 @@
   "tag": "ریاض خیرآبادی",
   "name": "Riyaz Khairabadi",
   "couplets": 1686,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -39,6 +44,7 @@
   "tag": "نظیر اکبرآبادی",
   "name": "Nazeer Akbarabadi",
   "couplets": 1605,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -46,6 +52,7 @@
   "tag": "جون ایلیا",
   "name": "Jaun Elia",
   "couplets": 1461,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -53,6 +60,7 @@
   "tag": "آتش",
   "name": "Haidar Ali Aatish",
   "couplets": 1330,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -60,6 +68,7 @@
   "tag": "ظفر اقبال",
   "name": "Zafar Iqbal",
   "couplets": 1104,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -67,6 +76,7 @@
   "tag": "فراز",
   "name": "Ahmad Faraz",
   "couplets": 1013,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -74,6 +84,7 @@
   "tag": "فراق",
   "name": "Firaq Gorakhpuri",
   "couplets": 988,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -81,6 +92,7 @@
   "tag": "اکبر الہ آبادی",
   "name": "Akbar Allahabadi",
   "couplets": 867,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -88,6 +100,7 @@
   "tag": "سراج",
   "name": "Siraj Aurangabadi",
   "couplets": 860,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -95,6 +108,7 @@
   "tag": "قتیل شفائی",
   "name": "Qateel Shifai",
   "couplets": 775,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -102,6 +116,7 @@
   "tag": "داغ",
   "name": "Dagh Dehlvi",
   "couplets": 745,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -109,6 +124,7 @@
   "tag": "مومن",
   "name": "Momin Khan Momin",
   "couplets": 623,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -116,6 +132,7 @@
   "tag": "پروین شاکر",
   "name": "Parveen Shakir",
   "couplets": 585,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -123,6 +140,7 @@
   "tag": "شاد عظیم آبادی",
   "name": "Shad Azimabadi",
   "couplets": 583,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -130,6 +148,7 @@
   "tag": "حسرت موہانی",
   "name": "Hasrat Mohani",
   "couplets": 566,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -137,6 +156,7 @@
   "tag": "جگر",
   "name": "Jigar Moradabadi",
   "couplets": 565,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -144,6 +164,7 @@
   "tag": "منیر نیازی",
   "name": "Munir Niazi",
   "couplets": 522,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -151,6 +172,7 @@
   "tag": "فیض",
   "name": "Faiz Ahmad Faiz",
   "couplets": 510,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -158,6 +180,7 @@
   "tag": "امیر مینائی",
   "name": "Ameer Minai",
   "couplets": 484,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -165,6 +188,7 @@
   "tag": "ندا فاضلی",
   "name": "Nida Fazli",
   "couplets": 479,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -172,6 +196,7 @@
   "tag": "بہادر شاہ ظفر",
   "name": "Bahadur Shah Zafar",
   "couplets": 462,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -179,6 +204,7 @@
   "tag": "راحت اندوری",
   "name": "Rahat Indori",
   "couplets": 409,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -186,6 +212,7 @@
   "tag": "سودا",
   "name": "Mohammad Rafi Sauda",
   "couplets": 392,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -193,6 +220,7 @@
   "tag": "ناصر کاظمی",
   "name": "Nasir Kazmi",
   "couplets": 384,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -200,6 +228,7 @@
   "tag": "احمد ندیم قاسمی",
   "name": "Ahmad Nadeem Qasmi",
   "couplets": 377,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -207,6 +236,7 @@
   "tag": "سلیم کوثر",
   "name": "Saleem Kausar",
   "couplets": 366,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -214,6 +244,7 @@
   "tag": "علی سردار جعفری",
   "name": "Ali Sardar Jafri",
   "couplets": 333,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -221,6 +252,7 @@
   "tag": "شکیل بدایونی",
   "name": "Shakeel Badayuni",
   "couplets": 327,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -228,6 +260,7 @@
   "tag": "حبیب جالب",
   "name": "Habib Jalib",
   "couplets": 325,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -235,6 +268,7 @@
   "tag": "ادا جعفری",
   "name": "Ada Jafri",
   "couplets": 324,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -242,6 +276,7 @@
   "tag": "طباطبائی",
   "name": "Nazm Tabatabai",
   "couplets": 322,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -249,6 +284,7 @@
   "tag": "محسن نقوی",
   "name": "Mohsin Naqvi",
   "couplets": 316,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -256,6 +292,7 @@
   "tag": "مجروح سلطانپوری",
   "name": "Majrooh Sultanpuri",
   "couplets": 312,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -263,6 +300,7 @@
   "tag": "پیرزادہ قاسم",
   "name": "Pirzada Qasim",
   "couplets": 306,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -270,6 +308,7 @@
   "tag": "وسیم بریلوی",
   "name": "Waseem Barelvi",
   "couplets": 305,
+  "persian_couplets": 0,
   "in_demo": true
  },
  {
@@ -277,6 +316,7 @@
   "tag": "منور رانا",
   "name": "Munawwar Rana",
   "couplets": 296,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -284,6 +324,7 @@
   "tag": "حالی",
   "name": "Altaf Hussain Hali",
   "couplets": 291,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -291,6 +332,7 @@
   "tag": "اعتبار ساجد",
   "name": "Aitbar Sajid",
   "couplets": 290,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -298,6 +340,7 @@
   "tag": "جاوید اختر",
   "name": "Javed Akhtar",
   "couplets": 282,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -305,6 +348,7 @@
   "tag": "ولی",
   "name": "Wali Mohammad Wali",
   "couplets": 276,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -312,6 +356,7 @@
   "tag": "جاں نثار اختر",
   "name": "Jaan Nisar Akhtar",
   "couplets": 275,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -319,6 +364,7 @@
   "tag": "مجاز",
   "name": "Asrar ul Haq Majaz",
   "couplets": 271,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -326,6 +372,7 @@
   "tag": "ساحر",
   "name": "Sahir Ludhianvi",
   "couplets": 263,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -333,6 +380,7 @@
   "tag": "احمد مشتاق",
   "name": "Ahmad Mushtaq",
   "couplets": 263,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -340,6 +388,7 @@
   "tag": "عادل منصوری",
   "name": "Adil Mansuri",
   "couplets": 260,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -347,6 +396,7 @@
   "tag": "شہریار",
   "name": "Shahryar",
   "couplets": 250,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -354,6 +404,7 @@
   "tag": "تہذیب حافی",
   "name": "Tahzeeb Hafi",
   "couplets": 228,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -361,6 +412,7 @@
   "tag": "گلزار",
   "name": "Gulzar",
   "couplets": 214,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -368,6 +420,7 @@
   "tag": "خمار بارہ بنکوی",
   "name": "Khumar Barabankavi",
   "couplets": 205,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -375,6 +428,7 @@
   "tag": "نصیر ترابی",
   "name": "Naseer Turabi",
   "couplets": 117,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -382,6 +436,7 @@
   "tag": "بشر نواز",
   "name": "Bashar Nawaz",
   "couplets": 110,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -389,6 +444,7 @@
   "tag": "کیفی اعظمی",
   "name": "Kaifi Azmi",
   "couplets": 103,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -396,6 +452,7 @@
   "tag": "انیس",
   "name": "Meer Anees",
   "couplets": 84,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -403,6 +460,7 @@
   "tag": "ناجی",
   "name": "Naji Shakir",
   "couplets": 58,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -410,6 +468,7 @@
   "tag": "فہمیدہ ریاض",
   "name": "Fahmida Riaz",
   "couplets": 48,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -417,6 +476,7 @@
   "tag": "ن م راشد",
   "name": "Noon Meem Rashid",
   "couplets": 31,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -424,6 +484,7 @@
   "tag": "خسرو",
   "name": "Ameer Khusrau",
   "couplets": 5,
+  "persian_couplets": 0,
   "in_demo": false
  },
  {
@@ -431,6 +492,7 @@
   "tag": "اختر الایمان",
   "name": "Akhtar ul Iman",
   "couplets": 5,
+  "persian_couplets": 0,
   "in_demo": false
  }
 ]

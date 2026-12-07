@@ -21,6 +21,7 @@ import numpy as np
 import torch
 
 from model import GPT, GPTConfig
+from sample import write_poem
 
 PRESETS = {
     "tiny": dict(n_layer=4, n_head=4, n_embd=128, block_size=128, dropout=0.1,
@@ -119,13 +120,12 @@ def main():
         model.train()
         return out
 
-    def sample_text(n=200):
+    def sample_text():
         model.eval()
-        stoi, itos = meta["stoi"], meta["itos"]
-        start = torch.tensor([[stoi[c] for c in f"<{SAMPLE_POET}>\n"]], device=device)
-        out = model.generate(start, n, temperature=0.8, top_k=20, stop_token=stoi["\n"])
+        poet = next(p for p in meta["poets"] if p["tag"] == SAMPLE_POET)
+        lines = write_poem(model, meta, poet, couplets=2, device=device)
         model.train()
-        return "".join(itos[i] for i in out[0].tolist())
+        return f"<{SAMPLE_POET}>\n" + "\n".join(lines)
 
     def save(path, it, losses):
         torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
