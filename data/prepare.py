@@ -1,9 +1,11 @@
 """
 Build the Shayar-GPT training data.
 
-Sources (both trace back to Rekhta, https://www.rekhta.org):
+Sources (all trace back to Rekhta, https://www.rekhta.org):
   1. Hugging Face dataset Khurram123/urdu-poetry-mega-corpus (couplets with poet names)
   2. GitHub amir9ume/urdu_ghazals_rekhta (full ghazals, MIT license)
+  3. Hugging Face dataset Pranjalya/ghazals-nazms-shers-rekhta (full ghazals of ~950 poets, MIT license).
+     Poets without their own entry in POETS share the generic tag <شاعر>.
 
 Output (next to this file):
   train.bin, val.bin  token ids as uint16
@@ -38,6 +40,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(HERE, "raw")
 REKHTA_REPO = "https://github.com/amir9ume/urdu_ghazals_rekhta.git"
 HF_DATASET = "Khurram123/urdu-poetry-mega-corpus"
+PRANJALYA_DATASET = "Pranjalya/ghazals-nazms-shers-rekhta"
+PRANJALYA_FILES = ["rekhta_top_poets_ghazals.json", "rekhta_all_poets_ghazals.json"]
 
 COUPLETS_PER_BLOCK = 5
 MIN_CHAR_COUNT = 30        # couplets containing rarer characters are dropped as noise
@@ -88,7 +92,28 @@ POETS = {
     "fahmida": ("فہمیدہ ریاض", "Fahmida Riaz"),
     "rashid": ("ن م راشد", "Noon Meem Rashid"),
     "khusrau": ("خسرو", "Ameer Khusrau"),
+    "shad": ("شاد عظیم آبادی", "Shad Azimabadi"),
+    "sauda": ("سودا", "Mohammad Rafi Sauda"),
+    "nasir": ("ناصر کاظمی", "Nasir Kazmi"),
+    "qasmi": ("احمد ندیم قاسمی", "Ahmad Nadeem Qasmi"),
+    "saleem_kausar": ("سلیم کوثر", "Saleem Kausar"),
+    "sardar_jafri": ("علی سردار جعفری", "Ali Sardar Jafri"),
+    "shakeel": ("شکیل بدایونی", "Shakeel Badayuni"),
+    "majrooh": ("مجروح سلطانپوری", "Majrooh Sultanpuri"),
+    "pirzada": ("پیرزادہ قاسم", "Pirzada Qasim"),
+    "munawwar": ("منور رانا", "Munawwar Rana"),
+    "aitbar": ("اعتبار ساجد", "Aitbar Sajid"),
+    "majaz": ("مجاز", "Asrar ul Haq Majaz"),
+    "mushtaq": ("احمد مشتاق", "Ahmad Mushtaq"),
+    "adil": ("عادل منصوری", "Adil Mansuri"),
+    "shahryar": ("شہریار", "Shahryar"),
+    "tahzeeb": ("تہذیب حافی", "Tahzeeb Hafi"),
+    "khumar": ("خمار بارہ بنکوی", "Khumar Barabankavi"),
+    "bashar": ("بشر نواز", "Bashar Nawaz"),
+    "akhtarul_iman": ("اختر الایمان", "Akhtar ul Iman"),
+    "other": ("شاعر", "Other poets"),
 }
+GENERIC_POET = "other"
 
 # poet names as they appear in the Hugging Face corpus (after normalize()) -> poet id
 HF_NAMES = {
@@ -129,6 +154,20 @@ REKHTA_NAMES = {
     "naji-shakir": "naji", "naseer-turabi": "naseer", "nazm-tabatabai": "tabatabai",
     "nida-fazli": "nida", "noon-meem-rashid": "rashid", "parveen-shakir": "parveen",
     "sahir-ludhianvi": "sahir", "wali-mohammad-wali": "wali", "waseem-barelvi": "waseem",
+}
+
+# poet page slugs in the Pranjalya dump -> poet id (anyone else gets GENERIC_POET)
+PRANJALYA_NAMES = {
+    **REKHTA_NAMES,
+    "zafar-iqbal": "zafar_iqbal", "ameer-minai": "ameer_minai", "hasrat-mohani": "hasrat",
+    "qateel-shifai": "qateel", "muneer-niyazi": "munir", "momin-khan-momin": "momin",
+    "rahat-indori": "rahat", "shad-azimabadi": "shad", "mohammad-rafi-sauda": "sauda",
+    "nasir-kazmi": "nasir", "ahmad-nadeem-qasmi": "qasmi", "saleem-kausar": "saleem_kausar",
+    "ali-sardar-jafri": "sardar_jafri", "shakeel-badayuni-3": "shakeel", "majrooh-sultanpuri": "majrooh",
+    "pirzada-qasim": "pirzada", "munawwar-rana": "munawwar", "aitbar-sajid": "aitbar",
+    "asrarul-haq-majaz": "majaz", "ahmad-mushtaq": "mushtaq", "adil-mansuri": "adil",
+    "shahryar": "shahryar", "tahzeeb-hafi": "tahzeeb", "khumar-barabankavi": "khumar",
+    "bashar-nawaz": "bashar", "akhtarul-iman": "akhtarul_iman",
 }
 
 # Arabic code points that look identical to Urdu letters but are different characters
@@ -214,6 +253,29 @@ def load_rekhta(root):
     return ghazals
 
 
+def load_pranjalya():
+    """Full ghazals keyed by poet page URL; couplets are separated by blank lines."""
+    from huggingface_hub import hf_hub_download
+    ghazals, poems_seen = [], set()
+    for fname in PRANJALYA_FILES:
+        path = hf_hub_download(PRANJALYA_DATASET, fname, repo_type="dataset", cache_dir=os.path.join(RAW, "hf"))
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        for poet_url, poems in data.items():
+            poet = PRANJALYA_NAMES.get(poet_url.rstrip("/").split("/")[-1], GENERIC_POET)
+            for poem_url, poem in (poems or {}).items():
+                if poem_url in poems_seen or not poem.get("ur"):
+                    continue
+                poems_seen.add(poem_url)
+                couplets = []
+                for stanza in re.split(r"\n\s*\n", poem["ur"]):
+                    lines = [l for l in (normalize(l) for l in stanza.split("\n")) if l]
+                    couplets += [(lines[i], lines[i + 1]) for i in range(0, len(lines) - 1, 2)]
+                if couplets:
+                    ghazals.append((poet, couplets))
+    return ghazals
+
+
 def couplet_key(c):
     return re.sub(r"\s+", "", c[0] + c[1])
 
@@ -222,14 +284,14 @@ def main():
     rekhta_root = download()
 
     print("loading sources...")
-    sources = {"rekhta": load_rekhta(rekhta_root), "hf": load_hf()}
+    sources = {"rekhta": load_rekhta(rekhta_root), "pranjalya": load_pranjalya(), "hf": load_hf()}
     for name, ghazals in sources.items():
         print(f"  {name}: {len(ghazals)} ghazal runs, {sum(len(c) for _, c in ghazals)} couplets")
 
-    # Rekhta first so its full ghazals win when the same couplet appears in both sources
+    # full-ghazal sources first so they win when the same couplet also appears in the HF couplet list
     seen, ghazals = set(), []
     dropped_dupes = dropped_short = 0
-    for poet, couplets in sources["rekhta"] + sources["hf"]:
+    for poet, couplets in sources["rekhta"] + sources["pranjalya"] + sources["hf"]:
         kept = []
         for c in couplets:
             if len(c[0]) < 8 or len(c[1]) < 8:
@@ -281,7 +343,8 @@ def main():
     for poet, couplets in ghazals:
         couplets_per_poet[poet] += len(couplets)
     poets = [
-        {"id": p, "tag": POETS[p][0], "name": POETS[p][1], "couplets": n, "in_demo": n >= MIN_POET_COUPLETS}
+        {"id": p, "tag": POETS[p][0], "name": POETS[p][1], "couplets": n,
+         "in_demo": n >= MIN_POET_COUPLETS and p != GENERIC_POET}
         for p, n in couplets_per_poet.most_common()
     ]
     meta = {"vocab_size": len(chars), "stoi": stoi, "itos": itos, "poets": poets}

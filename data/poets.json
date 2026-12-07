@@ -1,16 +1,23 @@
 [
  {
+  "id": "other",
+  "tag": "شاعر",
+  "name": "Other poets",
+  "couplets": 59629,
+  "in_demo": false
+ },
+ {
   "id": "iqbal",
   "tag": "اقبال",
   "name": "Allama Iqbal",
-  "couplets": 12143,
+  "couplets": 12160,
   "in_demo": true
  },
  {
   "id": "meer",
   "tag": "میر",
   "name": "Meer Taqi Meer",
-  "couplets": 2984,
+  "couplets": 2985,
   "in_demo": true
  },
  {
@@ -31,7 +38,7 @@
   "id": "nazeer",
   "tag": "نظیر اکبرآبادی",
   "name": "Nazeer Akbarabadi",
-  "couplets": 1603,
+  "couplets": 1605,
   "in_demo": true
  },
  {
@@ -45,7 +52,7 @@
   "id": "aatish",
   "tag": "آتش",
   "name": "Haidar Ali Aatish",
-  "couplets": 1326,
+  "couplets": 1330,
   "in_demo": true
  },
  {
@@ -80,28 +87,28 @@
   "id": "siraj",
   "tag": "سراج",
   "name": "Siraj Aurangabadi",
-  "couplets": 859,
+  "couplets": 860,
   "in_demo": true
  },
  {
   "id": "qateel",
   "tag": "قتیل شفائی",
   "name": "Qateel Shifai",
-  "couplets": 774,
+  "couplets": 775,
   "in_demo": true
  },
  {
   "id": "dagh",
   "tag": "داغ",
   "name": "Dagh Dehlvi",
-  "couplets": 706,
+  "couplets": 745,
   "in_demo": true
  },
  {
   "id": "momin",
   "tag": "مومن",
   "name": "Momin Khan Momin",
-  "couplets": 622,
+  "couplets": 623,
   "in_demo": true
  },
  {
@@ -112,17 +119,24 @@
   "in_demo": true
  },
  {
+  "id": "shad",
+  "tag": "شاد عظیم آبادی",
+  "name": "Shad Azimabadi",
+  "couplets": 583,
+  "in_demo": true
+ },
+ {
   "id": "hasrat",
   "tag": "حسرت موہانی",
   "name": "Hasrat Mohani",
-  "couplets": 563,
+  "couplets": 566,
   "in_demo": true
  },
  {
   "id": "jigar",
   "tag": "جگر",
   "name": "Jigar Moradabadi",
-  "couplets": 543,
+  "couplets": 565,
   "in_demo": true
  },
  {
@@ -143,21 +157,21 @@
   "id": "ameer_minai",
   "tag": "امیر مینائی",
   "name": "Ameer Minai",
-  "couplets": 482,
+  "couplets": 484,
   "in_demo": true
  },
  {
   "id": "nida",
   "tag": "ندا فاضلی",
   "name": "Nida Fazli",
-  "couplets": 471,
+  "couplets": 479,
   "in_demo": true
  },
  {
   "id": "bahadur_shah",
   "tag": "بہادر شاہ ظفر",
   "name": "Bahadur Shah Zafar",
-  "couplets": 461,
+  "couplets": 462,
   "in_demo": true
  },
  {
@@ -165,6 +179,55 @@
   "tag": "راحت اندوری",
   "name": "Rahat Indori",
   "couplets": 409,
+  "in_demo": true
+ },
+ {
+  "id": "sauda",
+  "tag": "سودا",
+  "name": "Mohammad Rafi Sauda",
+  "couplets": 392,
+  "in_demo": true
+ },
+ {
+  "id": "nasir",
+  "tag": "ناصر کاظمی",
+  "name": "Nasir Kazmi",
+  "couplets": 384,
+  "in_demo": true
+ },
+ {
+  "id": "qasmi",
+  "tag": "احمد ندیم قاسمی",
+  "name": "Ahmad Nadeem Qasmi",
+  "couplets": 377,
+  "in_demo": true
+ },
+ {
+  "id": "saleem_kausar",
+  "tag": "سلیم کوثر",
+  "name": "Saleem Kausar",
+  "couplets": 366,
+  "in_demo": true
+ },
+ {
+  "id": "sardar_jafri",
+  "tag": "علی سردار جعفری",
+  "name": "Ali Sardar Jafri",
+  "couplets": 333,
+  "in_demo": true
+ },
+ {
+  "id": "shakeel",
+  "tag": "شکیل بدایونی",
+  "name": "Shakeel Badayuni",
+  "couplets": 327,
+  "in_demo": true
+ },
+ {
+  "id": "habib",
+  "tag": "حبیب جالب",
+  "name": "Habib Jalib",
+  "couplets": 325,
   "in_demo": true
  },
  {
@@ -189,17 +252,31 @@
   "in_demo": true
  },
  {
-  "id": "habib",
-  "tag": "حبیب جالب",
-  "name": "Habib Jalib",
-  "couplets": 304,
+  "id": "majrooh",
+  "tag": "مجروح سلطانپوری",
+  "name": "Majrooh Sultanpuri",
+  "couplets": 312,
+  "in_demo": true
+ },
+ {
+  "id": "pirzada",
+  "tag": "پیرزادہ قاسم",
+  "name": "Pirzada Qasim",
+  "couplets": 306,
   "in_demo": true
  },
  {
   "id": "waseem",
   "tag": "وسیم بریلوی",
   "name": "Waseem Barelvi",
-  "couplets": 294,
+  "couplets": 305,
+  "in_demo": true
+ },
+ {
+  "id": "munawwar",
+  "tag": "منور رانا",
+  "name": "Munawwar Rana",
+  "couplets": 296,
   "in_demo": false
  },
  {
@@ -207,6 +284,13 @@
   "tag": "حالی",
   "name": "Altaf Hussain Hali",
   "couplets": 291,
+  "in_demo": false
+ },
+ {
+  "id": "aitbar",
+  "tag": "اعتبار ساجد",
+  "name": "Aitbar Sajid",
+  "couplets": 290,
   "in_demo": false
  },
  {
@@ -231,10 +315,45 @@
   "in_demo": false
  },
  {
+  "id": "majaz",
+  "tag": "مجاز",
+  "name": "Asrar ul Haq Majaz",
+  "couplets": 271,
+  "in_demo": false
+ },
+ {
   "id": "sahir",
   "tag": "ساحر",
   "name": "Sahir Ludhianvi",
-  "couplets": 249,
+  "couplets": 263,
+  "in_demo": false
+ },
+ {
+  "id": "mushtaq",
+  "tag": "احمد مشتاق",
+  "name": "Ahmad Mushtaq",
+  "couplets": 263,
+  "in_demo": false
+ },
+ {
+  "id": "adil",
+  "tag": "عادل منصوری",
+  "name": "Adil Mansuri",
+  "couplets": 260,
+  "in_demo": false
+ },
+ {
+  "id": "shahryar",
+  "tag": "شہریار",
+  "name": "Shahryar",
+  "couplets": 250,
+  "in_demo": false
+ },
+ {
+  "id": "tahzeeb",
+  "tag": "تہذیب حافی",
+  "name": "Tahzeeb Hafi",
+  "couplets": 228,
   "in_demo": false
  },
  {
@@ -245,6 +364,13 @@
   "in_demo": false
  },
  {
+  "id": "khumar",
+  "tag": "خمار بارہ بنکوی",
+  "name": "Khumar Barabankavi",
+  "couplets": 205,
+  "in_demo": false
+ },
+ {
   "id": "naseer",
   "tag": "نصیر ترابی",
   "name": "Naseer Turabi",
@@ -252,10 +378,17 @@
   "in_demo": false
  },
  {
+  "id": "bashar",
+  "tag": "بشر نواز",
+  "name": "Bashar Nawaz",
+  "couplets": 110,
+  "in_demo": false
+ },
+ {
   "id": "kaifi",
   "tag": "کیفی اعظمی",
   "name": "Kaifi Azmi",
-  "couplets": 87,
+  "couplets": 103,
   "in_demo": false
  },
  {
@@ -276,7 +409,7 @@
   "id": "fahmida",
   "tag": "فہمیدہ ریاض",
   "name": "Fahmida Riaz",
-  "couplets": 42,
+  "couplets": 48,
   "in_demo": false
  },
  {
@@ -290,6 +423,13 @@
   "id": "khusrau",
   "tag": "خسرو",
   "name": "Ameer Khusrau",
+  "couplets": 5,
+  "in_demo": false
+ },
+ {
+  "id": "akhtarul_iman",
+  "tag": "اختر الایمان",
+  "name": "Akhtar ul Iman",
   "couplets": 5,
   "in_demo": false
  }
