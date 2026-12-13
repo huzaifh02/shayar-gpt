@@ -1,103 +1,99 @@
 # Shayar-GPT · شاعر جی پی ٹی
 
-**A GPT built and trained from scratch that writes Urdu poetry in the style of Ghalib, Iqbal, Faiz, Meer, Jaun Elia and dozens of other poets.**
+**A GPT built and trained from scratch that writes Urdu ghazals in the style of Ghalib, Iqbal and Meer, and Persian verse in the style of Iqbal.**
 
-No pretrained weights, no fine-tuning of someone else's model: the tokenizer, the Transformer and the training loop are all written here in plain PyTorch, following Andrej Karpathy's [*Let's build GPT: from scratch, in code, spelled out*](https://www.youtube.com/watch?v=kCc8FmEb1nY).
+No pretrained weights, no fine-tuning of someone else's model: the tokenizer, the Transformer and the training loop are plain PyTorch, following Andrej Karpathy's [*Let's build GPT: from scratch, in code, spelled out*](https://www.youtube.com/watch?v=kCc8FmEb1nY).
 
 - **Live demo:** [huggingface.co/spaces/huzaifh02/shayar-gpt](https://huggingface.co/spaces/huzaifh02/shayar-gpt). The model runs entirely in your browser.
 - **Model weights:** [huggingface.co/huzaifh02/shayar-gpt](https://huggingface.co/huzaifh02/shayar-gpt) (PyTorch and ONNX)
 
 ![Shayar-GPT demo](assets/demo.png)
 
-## What makes it different
+## What it does
 
-- **Pick a poet.** Every training example starts with a poet tag like `<غالب>`. At generation time you start with the tag of the poet you want, and the model continues in that voice. No architecture change is needed: the tag is just more characters the model learns from. [`eval_poets.py`](eval_poets.py) measures that it actually works: held-out poems get a lower loss with the correct tag than with a wrong one.
-- **Writes in couplets (sher).** Poems are stored as tag, then pairs of lines (misre), up to five couplets per block, so the model learns the two-line structure and some of the rhyme (radif and qafiya) running through a ghazal.
-- **See what it looks at.** The demo shows, for any character of a generated poem, how much attention it paid to every earlier character, including the poet tag.
-- **Runs in your browser.** The model is exported to ONNX and runs with ONNX Runtime Web, so the demo is a static page with no server: a 2-couplet poem takes about 3 seconds on a laptop.
-- **One merged, cleaned corpus.** Three public Rekhta-derived datasets, deduplicated and normalized (look-alike Arabic letters merged, diacritics removed).
+- **Writes as a chosen poet.** Every couplet in the training data is preceded by a tag such as `<غالب|ur>`. At generation time the tag of the poet you pick is inserted before each couplet, and the model writes in that voice.
+- **Signs where a poet signs.** The last couplet of a ghazal (the maqta) carries the poet's pen name (takhallus). Complete ghazals in the training data mark it with `<غالب|ur|مقطع>`, so the model learns to put the signature there.
+- **Keeps the refrain.** Ghazals are kept whole and the model reads 512 characters of context (about six couplets), so it can hold the radif across couplets.
+- **Urdu or Persian, on request.** A language tag (`ur`/`fa`) lets you ask for Iqbal in Persian. Asked for Urdu, it never drifts into Persian.
+- **Shows what it looks at.** For any character of a poem, the demo shows how much attention it paid to every earlier character, including the tag lines.
+- **Runs in the browser.** The model is exported to ONNX and runs with ONNX Runtime Web; the demo is a static page with no server.
 
 ## Sample output
 
-From the 3.2M-parameter `mac` model (validation loss 1.63), temperature 0.75, unedited:
+From the final model (v3), temperature 0.8, unedited. Only the last couplet of each poem is shown:
 
-**Mirza Ghalib · غالب**
+**Mirza Ghalib**, last couplet of a 5-couplet ghazal, signed in the maqta:
 ```
-یاد آب سے شراب خیال ہے دل کیا
-شاعر کا ہے شراب تو منظر آئے
-```
-
-**Jaun Elia · جون ایلیا**
-```
-یاد آئینے میں ہمیں میں نے دیکھا کوئی دی نہ اتنی تمنا
-یہ کسی کوئی بات کل تو کہ چھوڑی ہے کہ اپنے آج سے کیا اسے
+خاک جا کے ہم نے لیا ہے پھر آپ کا غالبؔ
+ہنوز کرتے ہیں کس کی روداد زلف بالی
 ```
 
-**Allama Iqbal · اقبال**, which sometimes switches to **Persian**, because a large part of Iqbal's work is in Persian and the model learned that from the tag alone:
+**Meer Taqi Meer**, maqta of a 3-couplet ghazal:
 ```
-پای افشان سازد خون از نیشتند
-از تر سینہ از کم نار خواہد
-```
-
-**Iqbal, continuing a famous first line** (`--prompt "خودی کو کر بلند اتنا"`):
-```
-خودی کو کر بلند اتنا اس کا دل
-نامہ کر آن دل کی پیر کند ہے تو پیر
+اس کے ہوتے جاری ہے کہ برق حیات
+تم کو میرؔ سے نہ ملا منہ پر
 ```
 
-The words are real Urdu and the lines have the length and feel of a misra, but the meaning wanders. That's expected from a model that has only ever seen 2.3 million characters and knows nothing but next-character prediction. The 10.8M `full` model trained on Colab does better (validation loss 1.47 vs 1.63).
+**Allama Iqbal, in Persian** (`--lang fa`):
+```
+ہر کہ از رحم می سوز و ساز باش
+از شرابی نیازی با امیاز باش
+```
 
-## Results
+**Allama Iqbal, in Urdu:**
+```
+عالم استعار ہیں اپنے خوابوں میں کس شمع کی ہے فال
+آباد ہیں اب اسی انداز ہستی میری خاکستر کا
+```
 
-![training loss](assets/loss-mac.png)
+The vocabulary, imagery and form are right; the grammar often isn't, and the meaning wanders. That's the limit of a 10.9M-parameter model that learns Urdu one character at a time from 7 million characters of poetry.
 
-Three models so far. v2 is trained on the larger dataset (103K couplets, 59 characters); the other two on the first dataset (38K couplets, 56 characters), so their validation losses are measured on different held-out text and are only roughly comparable.
+## Results across versions
 
-| | `mac` (3.2M params, Apple M1) | `full` v1 (10.8M, Colab T4) | `full` v2 (10.8M, Colab T4) |
-| :--- | :---: | :---: | :---: |
-| Training data | 38K couplets | 38K couplets | **103K couplets** |
-| Steps / time | 3,000 / 13 min | 5,000 / ~40 min | 9,700 (best of 10,000) / 62 min |
-| Final train loss | 1.60 | 1.38 | – |
-| Validation loss | 1.63 | 1.474 | **1.319** |
-| Correct poet tag gives lower loss (`eval_poets.py`, 500 held-out blocks) | 67% | 84% | **86%** |
+Each version changed one thing and was measured with the same scripts: [`eval_poets.py`](eval_poets.py) (does the poet tag change the predictions, on 500 held-out poems) and [`metrics.py`](metrics.py) (100 generated 5-couplet poems scored against real held-out poetry).
 
-v1 reaches about the same validation loss as Karpathy's identical model on Tiny Shakespeare (1.47); its Colab session disconnected partway through and training resumed from the checkpoint in Google Drive at step 4,251.
+| Version | What changed |
+| :--- | :--- |
+| `mac` | Karpathy's model at 3.2M parameters, trained on an Apple M1 (38K couplets) |
+| v1 | Full size: 10.8M parameters on a Colab T4 (same 38K couplets) |
+| v2 | More data: a third Rekhta source, 103K couplets |
+| **v3** | **Data format:** a tag before every couplet, a language tag, whole ghazals with the maqta marked; context 256 → 512 |
 
-### Quality metrics
+| Metric | `mac` | v1 | v2 | **v3** | Real poetry |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Correct poet tag gives lower loss | 67% | 84% | 86% | **94%** | – |
+| ...for poets with fewer than 1,000 couplets | – | – | 78% | **89%** | – |
+| Radif consistency (second misras ending in the same word) | 30% | 45% | 43% | **84%** | 70% |
+| Poems with a takhallus (signature) | 32% | 24% | 22% | **56%** | 37% |
+| ...takhallus only in the last couplet | 28% | 17% | 9% | **70%** | 54% |
+| ...takhallus names the right poet | 12% | 17% | 45% | **79%** | 95% |
+| Iqbal asked for Persian → Persian | – | – | – | **100%** | – |
+| Iqbal asked for Urdu → Persian | – | – | – | **0%** | – |
+| Word 6-grams copied from training | 0% | 0% | 0% | 0% | 1.5% |
+| Whole lines copied from training | 0% | 0% | 0% | 0% | 1.2% |
+| Validation loss on verse characters | 1.63 | 1.47 | 1.43 | 1.44 | – |
 
-[`metrics.py`](metrics.py) generates 100 poems of 5 couplets (cycling through the demo poets, temperature 0.8, top-k 20) and scores them next to real held-out poetry:
+What this shows:
+- **More data (v1 → v2) improved style:** the signature named the right poet far more often (17% → 45%).
+- **The data format (v2 → v3) improved form:** the signature moved into the last couplet (9% → 70%), the refrain held (43% → 84%), and the poet tag worked better, most of all for poets with little data (78% → 89%).
+- **Grammar did not move from v2 to v3** (verse loss 1.43 vs 1.44). v3's gains are in control, not language. The next step for grammar would be a subword (BPE) tokenizer or pretraining on general Urdu text.
+- **Nothing is copied.** Not one 6-word sequence of the generated poems appears in the training data.
+- **Caveat:** radif consistency is above real poetry, which suggests the model repeats line endings more rigidly than poets do. The metric doesn't yet check that the rhyming word before the refrain (qafia) changes.
 
-| Metric | `mac` | `full` v1 | `full` v2 | Real poetry |
-| :--- | :---: | :---: | :---: | :---: |
-| Radif consistency (second misras ending in the same word) | 30% | 45% | 44% | 70–77% |
-| Poems containing a takhallus (signature) | 32% | 24% | 22% | 28–29% |
-| ...takhallus names the conditioned poet | 12% | 17% | **45%** | 94–97% |
-| ...takhallus only in the last couplet | 28% | 17% | 9% | 37–50% |
-| Poems with a word 3 times in a row (v2: without → with the loop block) | – | – | 5% → **0%** | 0% |
-| Word 6-grams copied from training | 0.0% | 0.0% | 0.0% | 1.5–1.8% |
-| Word 8-grams copied from training | 0.0% | 0.0% | 0.0% | 1.0–1.4% |
-| Whole lines copied from training | 0.0% | 0.0% | 0.0% | 1.4% |
-
-What this says:
-- **Loops are blocked at sampling time.** A usual repetition penalty lowers the score of every token seen before, which in a character model would punish common letters and the radif, the very repetition a ghazal needs. Instead, when the last two words are identical, the model may not end the next word as a third copy (doubling, as in کیا کیا, stays allowed). That takes loops like `باک باک باک` from 5% of poems to 0% without changing anything else.
-- **Nothing is copied.** Not a single 6-word sequence of 500 generated couplets appears in the training data, while real held-out poetry shares 1.5% of its 6-grams with it (common phrases and repeated lines across sources).
-- **The radif is learned halfway.** The 10.8M models keep a common line ending in about 45% of second misras, against 70–77% for real ghazals.
-- **The signature improved most with more data:** v2 names the right poet in 45% of signatures, up from 17%. Where it appears is still wrong: training cuts ghazals into 5-couplet chunks, so even in the real data the signature couplet is the last one in only 37–50% of blocks. Keeping each ghazal whole is the next fix.
-- The attention viewer shows the tag is used directly: near the start of a poem, the last layer puts about 40% of its attention on the poet tag.
+Two sampling rules apply to every version: poems always get the requested number of couplets, and a word may not repeat three times in a row. That second rule took loops like `باک باک باک` from 5% of poems to 0%; a usual repetition penalty would instead punish common letters and the refrain in a character-level model.
 
 ## The data
 
 | | |
 | :--- | :--- |
 | Unique couplets | 103,511 |
-| Poets | 61 named poets plus one shared tag for about 900 others (38 in the demo) |
-| Training characters | 6.5 million (about 6 times Tiny Shakespeare) |
-| Validation characters | 730 thousand |
-| Vocabulary | 59 characters |
+| Complete ghazals | 11,138 (the rest are couplets without ghazal boundaries) |
+| Poets | 61 named poets plus one shared tag for about 900 others |
+| Persian | 6,960 couplets, all Iqbal's |
+| Training characters | 7.4 million, including the tag lines |
+| Vocabulary | 64 characters |
 
-Top named poets by couplets: Allama Iqbal (12,160), Meer Taqi Meer (2,985), Mirza Ghalib (1,901), Riyaz Khairabadi (1,686), Nazeer Akbarabadi (1,605). The shared "other poets" tag covers 59,629 couplets. Full list in `data/poets.json`.
-
-The first dataset (used by the `mac` and v1 models) had 38,154 couplets from 42 poets, 2.35 million training characters and 56 characters of vocabulary.
+All poetry is used for training, because the large "other poets" group (59,629 couplets) is where the model learns most of its Urdu. The demo only offers the three poets with the most data: Allama Iqbal (12,160 couplets), Meer Taqi Meer (2,985) and Mirza Ghalib (1,901).
 
 ## The model
 
@@ -108,57 +104,57 @@ idx (B, T)  ->  token embedding + positional embedding     (B, T, 384)
             ->  6 x Block:
                     x = x + MultiHeadAttention(LayerNorm(x))   6 heads of 64 channels, causal mask
                     x = x + FeedForward(LayerNorm(x))          384 -> 1536 -> 384, ReLU
-            ->  LayerNorm -> lm_head                        (B, T, 56) logits
+            ->  LayerNorm -> lm_head                        (B, T, 64) logits
 ```
 
-| Setting | `full` (Colab GPU) | `mac` (Apple M1) |
-| :--- | :---: | :---: |
-| Layers / heads / channels | 6 / 6 / 384 | 4 / 4 / 256 |
-| Context length | 256 characters | 128 characters |
-| Parameters | 10.8M | 3.2M |
-| Dropout | 0.2 | 0.1 |
+v3: 6 layers, 6 heads, 384 channels, 512-character context, dropout 0.2, 10.9M parameters. Trained for 10,000 steps (batch 32 × 512) on a free Colab T4 in about 85 minutes, with AdamW, warmup and cosine decay, gradient clipping and float16 autocast.
 
-Training uses AdamW with linear warmup and cosine decay, gradient clipping, and float16 autocast on CUDA.
+## My contribution
+
+The model architecture and training loop follow Karpathy's lecture. Everything around them was designed, built and measured in this project:
+- **Data pipeline:** merging three Rekhta-derived sources, Urdu text normalization, poet-name reconciliation, deduplication, Urdu/Persian detection.
+- **Conditioning format:** per-couplet poet and language tags and the maqta mark, with generation code that inserts them.
+- **Evaluation:** poet-tag win rate, radif consistency, takhallus placement, language control and memorization checks, run on every version.
+- **Sampling fixes:** guaranteed couplet count and the word-loop block.
+- **Deployment:** ONNX export checked against PyTorch, the in-browser demo with the attention viewer, and one-command publishing to Hugging Face.
 
 ## Run it yourself
 
 ```bash
 pip install -r requirements.txt
-python data/prepare.py                 # download, clean, tokenize (about 15 seconds)
+python data/prepare.py                 # download, clean, tokenize
 python train.py --preset tiny          # 2-minute check that everything works
-python train.py --preset mac           # about 15 minutes on an Apple M1
-python sample.py --poet Ghalib         # write some poetry
-python sample.py --poet Iqbal --prompt "خودی کو کر بلند اتنا"
-python eval_poets.py --ckpt out-mac/ckpt.pt
-python metrics.py --ckpt out-mac/ckpt.pt   # about 5 minutes on an M1
-python app.py                          # Gradio demo, at http://127.0.0.1:7860
-python export_web.py --ckpt out-mac/ckpt.pt && python -m http.server -d web   # browser demo, at http://127.0.0.1:8000
+python sample.py --poet Ghalib --couplets 5
+python sample.py --poet Iqbal --lang fa
+python eval_poets.py --ckpt out-full/ckpt.pt
+python metrics.py --ckpt out-full/ckpt.pt
+python app.py                          # local demo, at http://127.0.0.1:7860
 ```
 
-For the full model, open [`colab_train.ipynb`](https://colab.research.google.com/github/huzaifh02/shayar-gpt/blob/main/colab_train.ipynb) in Google Colab, select a **T4 GPU** runtime and run all cells. Checkpoints are saved to Google Drive, so a disconnect only costs you the steps since the last evaluation.
+For the full model, open [`colab_train.ipynb`](https://colab.research.google.com/github/huzaifh02/shayar-gpt/blob/main/colab_train.ipynb) in Google Colab, select a **T4 GPU** runtime and run all cells. Checkpoints are saved to Google Drive, so a disconnect only costs the steps since the last evaluation.
 
-To publish the weights and the demo (needs a free Hugging Face account; the static Space is free):
+To publish the weights and the browser demo (needs a free Hugging Face account):
 
 ```bash
 python -c "from huggingface_hub import login; login()"
-python publish_hf.py --ckpt out-full/ckpt.pt     # or out-mac/ckpt.pt
+python publish_hf.py --ckpt out-full/ckpt.pt
 ```
 
 ## Files
 
 | File | What it does |
 | :--- | :--- |
-| `data/prepare.py` | Downloads both sources, normalizes Urdu text, merges poet names, deduplicates, formats couplets with poet tags, writes `train.bin`, `val.bin`, `meta.pkl` |
+| `data/prepare.py` | Downloads the sources, normalizes, deduplicates, tags couplets with poet and language, marks the maqta, writes `train.bin`, `val.bin`, `meta.pkl` |
 | `model.py` | The GPT: `Head`, `MultiHeadAttention`, `FeedForward`, `Block`, `GPT` |
 | `train.py` | Training loop with presets, evaluation, checkpointing, resume, loss log and plot |
-| `sample.py` | Generate couplets for a poet, optionally continuing your first line |
+| `sample.py` | Generates couplets for a poet and language, inserting the tag lines |
 | `eval_poets.py` | Checks that the poet tag changes the model's predictions |
-| `metrics.py` | Radif consistency, takhallus placement, copying from training and Urdu vs. Persian, next to real poetry |
+| `metrics.py` | Radif, takhallus placement, language control and copying, next to real poetry |
 | `export.py` | Strips optimizer state to make a small checkpoint |
-| `export_web.py` | Exports the model to ONNX (next-character logits and attention for the last position) and checks it against PyTorch |
-| `web/` | The in-browser demo: `index.html`, `app.js`, and `shayar.js` (generation logic, mirrors `sample.py`) |
+| `export_web.py` | Exports the model to ONNX and checks it against PyTorch |
+| `web/` | The in-browser demo (`shayar.js` mirrors `sample.py`) |
 | `app.py` | The same demo as a local Gradio app |
-| `publish_hf.py` | Uploads the weights and deploys the static demo Space in one command |
+| `publish_hf.py` | Uploads the weights and deploys the static demo Space |
 | `colab_train.ipynb` | Full training run on Google Colab's free GPU |
 
 ## Credits

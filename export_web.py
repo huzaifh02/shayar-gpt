@@ -81,6 +81,7 @@ def export(ckpt_path, out_dir):
     web_meta = {
         "itos": [meta["itos"][i] for i in range(meta["vocab_size"])],
         "poets": demo_poets(meta),
+        "format": meta.get("format", 1),
         "config": ckpt["config"],
         "params": sum(v.numel() for k, v in ckpt["model"].items() if not k.endswith("tril")),
         "couplets": sum(p["couplets"] for p in meta["poets"]),

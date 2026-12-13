@@ -26,6 +26,7 @@
   label { display: block; font-size: 13px; font-weight: 500; margin: 14px 0 6px; }
   label:first-child { margin-top: 0; }
   label .val { float: right; color: var(--muted); font-weight: 400; }
+  select:disabled { opacity: 0.55; }
   select, input[type=text], input[type=number] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--card); color: var(--ink); }
   input[type=text] { font-family: 'Noto Nastaliq Urdu', serif; direction: rtl; font-size: 16px; line-height: 2; }
   input[type=range] { width: 100%; accent-color: var(--accent); }
@@ -55,6 +56,8 @@
     <div class="card">
       <label for="poet">Poet</label>
       <select id="poet"></select>
+      <label for="lang">Language</label>
+      <select id="lang"><option value="ur">Urdu</option><option value="fa">Persian (Iqbal only)</option></select>
       <label for="prompt">First line (optional, in Urdu)</label>
       <input type="text" id="prompt" placeholder="ہزاروں خواہشیں ایسی">
       <label for="couplets">Couplets <span class="val" id="couplets-val">2</span></label>
@@ -62,7 +65,7 @@
       <label for="temperature">Temperature (creativity) <span class="val" id="temperature-val">0.80</span></label>
       <input type="range" id="temperature" min="0.3" max="1.5" step="0.05" value="0.8">
       <label for="topk">Top-k <span class="val" id="topk-val">20</span></label>
-      <input type="range" id="topk" min="1" max="56" value="20">
+      <input type="range" id="topk" min="1" max="64" value="20">
       <label for="seed">Seed (0 = random)</label>
       <input type="number" id="seed" value="0" min="0">
       <button id="write" disabled>Loading model…</button>

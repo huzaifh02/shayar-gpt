@@ -55,52 +55,68 @@ export function completesWordLoop(text) {
   return Boolean(partial) && done.length >= 2 && done.at(-1) === done.at(-2) && done.at(-1) === partial;
 }
 
-export function headerFor(poet) {
-  // in the training text every tag follows a blank line
-  return `\n\n<${poet.tag}>\n`;
+const MAQTA = "مقطع";
+
+// The tag line the model saw in training: <poet> (format 1) or <poet|lang> / <poet|lang|مقطع> (format 2).
+export function coupletTag(meta, poet, lang = "ur", maqta = false) {
+  if ((meta.format || 1) < 2) return `<${poet.tag}>`;
+  return maqta ? `<${poet.tag}|${lang}|${MAQTA}>` : `<${poet.tag}|${lang}>`;
+}
+
+// The exact text the model reads for a poem (same as model_text in sample.py).
+export function modelText(meta, poet, lines, lang = "ur") {
+  if ((meta.format || 1) < 2) return `\n\n${coupletTag(meta, poet)}\n` + lines.join("\n");
+  const n = Math.ceil(lines.length / 2);
+  const parts = [];
+  for (let i = 0; i < n; i++) parts.push(coupletTag(meta, poet, lang, i === n - 1), ...lines.slice(2 * i, 2 * i + 2));
+  return "\n\n" + parts.join("\n");
 }
 
 export function cleanPrompt(prompt, vocab) {
   return [...(prompt || "").trim()].filter((c) => vocab.stoi.has(c) && !"<>\n".includes(c)).join("");
 }
 
-export function parseLines(text, nLines) {
-  const lines = [];
-  for (const raw of text.split("\n")) {
-    if (raw.includes("<") || (!raw.trim() && lines.length)) break;
-    const line = raw.replaceAll(">", "").trim();
-    if (line) lines.push(line);
-    if (lines.length === nLines) break;
-  }
-  return lines;
-}
+const linesOf = (text, nLines) => text.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, nLines);
 
-// Yields { lines, done, ids } after every generated character so the page can show the poem as it is written.
-// While lines are still missing, the model may not end the poem early (a blank line) or start a new poet tag.
-export async function* generatePoem({ ort, session, meta, vocab, poet, prompt, couplets, temperature, topK, rng }) {
-  const header = headerFor(poet);
+// Yields { lines, done } after every generated character so the page can show the poem as it is written.
+// While lines are still missing, the model may not end the poem early (a blank line) or write a tag itself.
+// In format 2 the tag line before each couplet is inserted here, with the maqta mark on the last couplet.
+export async function* generatePoem({ ort, session, meta, vocab, poet, prompt, couplets, temperature, topK, rng, lang = "ur" }) {
+  const two = (meta.format || 1) >= 2;
   const nLines = 2 * couplets;
-  const ids = vocab.encode(header + cleanPrompt(prompt, vocab));
+  const cleaned = cleanPrompt(prompt, vocab);
+  // in the training text every block starts after a blank line
+  const ids = vocab.encode(`\n\n${coupletTag(meta, poet, lang, couplets === 1)}\n` + cleaned);
   const newline = vocab.stoi.get("\n");
   const space = vocab.stoi.get(" ");
   const tagChars = [vocab.stoi.get("<"), vocab.stoi.get(">")];
   const blockSize = meta.config.block_size;
-  let text = ids.slice(header.length).map((i) => vocab.itos[i]).join("");
+  let text = cleaned;
   let linesDone = 0;
+  let forced = [];
 
-  for (let step = 0; step < nLines * 70; step++) {
+  for (let step = 0; step < nLines * 90; step++) {
+    if (forced.length) {
+      ids.push(vocab.stoi.get(forced.shift()));
+      continue;
+    }
     const logits = await nextLogits(ort, session, ids, blockSize);
     const banned = ids[ids.length - 1] === newline ? [...tagChars, newline] : [...tagChars];
     if (completesWordLoop(text)) banned.push(space, newline);
     const next = sampleToken(logits, temperature, topK, rng, banned);
     ids.push(next);
     text += vocab.itos[next];
-    if (next === newline) linesDone++;
+    if (next === newline) {
+      linesDone++;
+      if (two && linesDone < nLines && linesDone % 2 === 0) {
+        forced = [...(coupletTag(meta, poet, lang, linesDone / 2 === couplets - 1) + "\n")];
+      }
+    }
     const finished = linesDone >= nLines;
-    yield { lines: parseLines(text, nLines), done: finished, ids };
+    yield { lines: linesOf(text, nLines), done: finished };
     if (finished) return;
   }
-  yield { lines: parseLines(text, nLines), done: true, ids };
+  yield { lines: linesOf(text, nLines), done: true };
 }
 
 // Attention of the character at index `pos` (into ids) over the characters before it.
