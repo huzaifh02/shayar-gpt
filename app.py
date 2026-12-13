@@ -13,7 +13,7 @@ import os
 import gradio as gr
 import torch
 
-from sample import load_model, write_poem
+from sample import demo_poets, load_model, model_text, write_poem
 
 MODEL_REPO = os.environ.get("SHAYAR_MODEL_REPO", "huzaifh02/shayar-gpt")
 
@@ -34,7 +34,7 @@ DEVICE = "cpu"
 CKPT = find_checkpoint()
 model, meta = load_model(CKPT, DEVICE)
 stoi, itos = meta["stoi"], meta["itos"]
-POETS = [p for p in meta["poets"] if p["in_demo"]]
+POETS = demo_poets(meta)
 POET_CHOICES = [f"{p['name']}  ·  {p['tag']}" for p in POETS]
 N_LAYER, N_HEAD = model.config.n_layer, model.config.n_head
 
@@ -61,25 +61,47 @@ def poem_html(lines):
     return f"<div class='urdu poem'>{''.join(parts)}</div>"
 
 
-def generate(poet_choice, prompt, couplets, temperature, top_k, seed):
+def has_persian(poet):
+    return meta.get("format", 1) >= 2 and poet.get("persian_couplets", 0) > 0
+
+
+def line_spans(text):
+    """(start, end) character offsets of each line of text, skipping the leading blank lines."""
+    spans, start = [], 2
+    for line in text[2:].split("\n"):
+        spans.append((start, start + len(line)))
+        start += len(line) + 1
+    return spans
+
+
+def generate(poet_choice, lang_choice, prompt, couplets, temperature, top_k, seed):
     poet = POETS[POET_CHOICES.index(poet_choice)]
+    lang = "fa" if lang_choice == "Persian" and has_persian(poet) else "ur"
     if seed and int(seed) > 0:
         torch.manual_seed(int(seed))
-    lines = write_poem(model, meta, poet, prompt or "", int(couplets), float(temperature), int(top_k), DEVICE)
-    text = f"\n\n<{poet['tag']}>\n" + "\n".join(lines)
-    n_header = len(f"\n\n<{poet['tag']}>\n")
-    n_chars = max(1, len(text) - n_header)
-    slider = gr.update(minimum=1, maximum=n_chars, value=n_chars, step=1, interactive=True)
-    state = {"text": text, "n_header": n_header}
-    return poem_html(lines), state, slider, attention_html(state, n_chars, "average", "average")
+    lines = write_poem(model, meta, poet, prompt or "", int(couplets), float(temperature), int(top_k), DEVICE,
+                       lang=lang)
+    text = model_text(meta, poet, lines, lang)
+    # characters of the poem itself (not tag lines or line breaks) can be picked in the attention view
+    focus = [i for s, e in line_spans(text) if not text[s:e].startswith("<") for i in range(s, e)]
+    n = max(1, len(focus))
+    slider = gr.update(minimum=1, maximum=n, value=n, step=1, interactive=bool(focus))
+    state = {"text": text, "focus": focus}
+    return poem_html(lines), state, slider, attention_html(state, n, "average", "average")
+
+
+def update_lang(poet_choice):
+    if has_persian(POETS[POET_CHOICES.index(poet_choice)]):
+        return gr.update(interactive=True)
+    return gr.update(interactive=False, value="Urdu")
 
 
 @torch.no_grad()
 def attention_html(state, position, layer_choice, head_choice):
-    if not state:
+    if not state or not state["focus"]:
         return ""
-    text, n_header = state["text"], state["n_header"]
-    pos = n_header + int(position) - 1                      # index of the focus character in text
+    text = state["text"]
+    pos = state["focus"][min(int(position), len(state["focus"])) - 1]   # index of the focus character in text
     start = max(0, pos + 1 - model.config.block_size)
     ids = torch.tensor([[stoi[c] for c in text[start:pos + 1]]], device=DEVICE)
 
@@ -91,24 +113,26 @@ def attention_html(state, position, layer_choice, head_choice):
     maps = maps[:, :, -1, :]                                 # attention from the focus character: (n_layer, n_head, T)
     maps = maps.mean(0) if layer_choice == "average" else maps[int(layer_choice) - 1]
     raw = maps.mean(0) if head_choice == "average" else maps[int(head_choice) - 1]
-    weights = (raw / raw.max()).tolist()
+    top = raw.max().item()
+    weight = lambda i: raw[i - start].item() if i >= start else 0.0
 
-    tag = text[2:n_header - 1]
-    tag_share = sum(raw[i - start].item() for i in range(max(start, 2), n_header - 1))
-    tag_shade = min(1.0, tag_share / raw.max().item())
-
-    out = [f"<div><span class='tag' style='background: rgba(225,29,72,{tag_shade:.2f})'>"
-           f"{html.escape(tag)}</span> <span class='note' dir='ltr' style='display: inline-block'>"
-           f"{tag_share * 100:.0f}% of attention</span></div><div>"]
-    for i in range(n_header, pos + 1):
-        ch = text[i]
-        if ch == "\n":
-            out.append("</div><div>")
+    out = []
+    for s, e in line_spans(text):
+        if s > pos:
+            break
+        line = text[s:e]
+        if line.startswith("<"):
+            share = sum(weight(i) for i in range(s, e))
+            out.append(f"<div><span class='tag' style='background: rgba(225,29,72,{min(1.0, share / top):.2f})'>"
+                       f"{html.escape(line)}</span> <span class='note' dir='ltr' style='display: inline-block'>"
+                       f"{share * 100:.0f}% of attention</span></div>")
             continue
-        w = weights[i - start] if i >= start else 0.0
-        cls = " class='focus'" if i == pos else ""
-        out.append(f"<span{cls} style='background: rgba(225,29,72,{w:.2f})'>{html.escape(ch)}</span>")
-    out.append("</div>")
+        spans = []
+        for i in range(s, min(e, pos + 1)):
+            cls = " class='focus'" if i == pos else ""
+            spans.append(f"<span{cls} style='background: rgba(225,29,72,{weight(i) / top:.2f})'>"
+                         f"{html.escape(text[i])}</span>")
+        out.append(f"<div>{''.join(spans)}</div>")
     focus = text[pos] if text[pos] != " " else "space"
     caption = (f"<div class='note'>Focus character: <b>{html.escape(focus)}</b> (outlined). Darker means more "
                f"attention. Only earlier characters can be seen, because of the causal mask.</div>")
@@ -127,11 +151,13 @@ with gr.Blocks(title="Shayar-GPT") as demo:
         with gr.Column(scale=1):
             poet = gr.Dropdown(POET_CHOICES, value=POET_CHOICES[[p["id"] for p in POETS].index("ghalib")]
                                if any(p["id"] == "ghalib" for p in POETS) else POET_CHOICES[0], label="Poet")
+            lang = gr.Radio(["Urdu", "Persian"], value="Urdu", label="Language (Persian: Iqbal only)",
+                            interactive=False)
             prompt = gr.Textbox(label="First line (optional, in Urdu)", placeholder="ہزاروں خواہشیں ایسی",
                                 rtl=True)
             couplets = gr.Slider(1, 5, value=2, step=1, label="Couplets")
             temperature = gr.Slider(0.3, 1.5, value=0.8, step=0.05, label="Temperature (creativity)")
-            top_k = gr.Slider(1, 56, value=20, step=1, label="Top-k")
+            top_k = gr.Slider(1, meta["vocab_size"], value=20, step=1, label="Top-k")
             seed = gr.Number(value=0, precision=0, label="Seed (0 = random)")
             btn = gr.Button("Write", variant="primary")
         with gr.Column(scale=2):
@@ -151,7 +177,8 @@ with gr.Blocks(title="Shayar-GPT") as demo:
         "Generated verse is machine-made and often doesn't scan or make sense. That's part of the fun.</div>"
     )
 
-    btn.click(generate, [poet, prompt, couplets, temperature, top_k, seed], [poem, state, position, attn])
+    btn.click(generate, [poet, lang, prompt, couplets, temperature, top_k, seed], [poem, state, position, attn])
+    poet.change(update_lang, poet, lang)
     for control in (position, layer, head):
         control.change(attention_html, [state, position, layer, head], attn)
 

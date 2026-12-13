@@ -18,7 +18,7 @@ import torch
 import torch.nn as nn
 from torch.nn import functional as F
 
-from sample import load_model
+from sample import demo_poets, load_model
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -80,7 +80,7 @@ def export(ckpt_path, out_dir):
 
     web_meta = {
         "itos": [meta["itos"][i] for i in range(meta["vocab_size"])],
-        "poets": [p for p in meta["poets"] if p["in_demo"]],
+        "poets": demo_poets(meta),
         "config": ckpt["config"],
         "params": sum(v.numel() for k, v in ckpt["model"].items() if not k.endswith("tril")),
         "couplets": sum(p["couplets"] for p in meta["poets"]),

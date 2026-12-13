@@ -54,6 +54,12 @@ def completes_word_loop(text):
 
 
 MAQTA = "مقطع"
+DEMO_MIN_COUPLETS = 500   # the demos only offer poets with at least this much training data
+
+
+def demo_poets(meta):
+    """Poets offered in the demos. Training uses every poet; this only limits the menu."""
+    return [p for p in meta["poets"] if p["couplets"] >= DEMO_MIN_COUPLETS and p["id"] != "other"]
 
 
 def couplet_tag(meta, poet, lang="ur", maqta=False):
