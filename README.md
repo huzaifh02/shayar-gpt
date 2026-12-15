@@ -82,6 +82,24 @@ What this shows:
 
 Two sampling rules apply to every version: poems always get the requested number of couplets, and a word may not repeat three times in a row. That second rule took loops like `باک باک باک` from 5% of poems to 0%; a usual repetition penalty would instead punish common letters and the refrain in a character-level model.
 
+## Problems along the way
+
+| Problem | What I did |
+| :--- | :--- |
+| The 10.8M model trained at 4.5 s/step on an Apple M1 (about 6 hours per run) | Trained on a free Colab T4 instead, with checkpoints in Google Drive. One run disconnected at step 4,251 and resumed from there. |
+| Hugging Face charges for server-backed (Gradio) demos | Exported the model to ONNX and ran it in the browser with ONNX Runtime Web, on a free static Space |
+| Some poems stopped after one line | Generation may not end a poem before the requested number of couplets |
+| Word loops (`باک باک باک`); a standard repetition penalty would punish common letters and the refrain in a character model | Blocked only a word's third consecutive repeat: loops 5% → 0% |
+| The signature (takhallus) landed in random couplets, because training cut ghazals into 5-couplet chunks | Kept ghazals whole and tagged the final couplet: in the last couplet 9% → 70% |
+| Iqbal drifted into Persian unprompted | Detected the language per block and added a language tag: Persian only when asked |
+| Validation loss improved from 1.32 to 1.12 in v3, which looked like a big win | Scored verse characters only: grammar hadn't changed. The gain came from easy-to-predict tag lines. |
+
+## The bottleneck
+
+The model's style and form improved with every version, but its grammar stopped improving at v2. The limit is data, not the code. A common rule of thumb for language models is about 20 training tokens per parameter. This model has 10.9M parameters and 7.4M training characters: **less than one token per parameter**. There isn't enough Urdu poetry to learn the language from, so the model learns vocabulary, imagery and form instead. Karpathy's identical model on Shakespeare stops at the same place (validation loss 1.47), and his suggestion there is to fine-tune a pretrained GPT-2.
+
+Fixing grammar while keeping the project from scratch would take two things: pretraining on a large general Urdu corpus before the poetry, and a subword (BPE) tokenizer so that words, not single characters, become the units the model learns.
+
 ## The data
 
 | | |
@@ -107,7 +125,7 @@ idx (B, T)  ->  token embedding + positional embedding     (B, T, 384)
             ->  LayerNorm -> lm_head                        (B, T, 64) logits
 ```
 
-v3: 6 layers, 6 heads, 384 channels, 512-character context, dropout 0.2, 10.9M parameters. Trained for 10,000 steps (batch 32 × 512) on a free Colab T4 in about 85 minutes, with AdamW, warmup and cosine decay, gradient clipping and float16 autocast.
+v3: 6 layers, 6 heads, 384 channels, 512-character context, dropout 0.2, 10.9M parameters. Trained for 10,000 steps (batch 32 × 512) on a free Colab T4, with AdamW, warmup and cosine decay, gradient clipping and float16 autocast.
 
 ## My contribution
 
