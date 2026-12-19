@@ -22,10 +22,39 @@ function idsTensor(ort, ids) {
   return new ort.Tensor("int64", BigInt64Array.from(ids, (i) => BigInt(i)), [1, ids.length]);
 }
 
-export async function nextLogits(ort, session, ids, blockSize) {
+// The graph takes a key/value cache `past` of shape (n_layer, 2, n_head, P, head_size); P = 0 means no cache.
+export function emptyPast(ort, config) {
+  return new ort.Tensor("float32", new Float32Array(0), [config.n_layer, 2, config.n_head, 0, config.n_embd / config.n_head]);
+}
+
+function lastRow(logits) {
+  const [, T, V] = logits.dims;
+  return logits.data.subarray((T - 1) * V, T * V);
+}
+
+// Uncached: reruns the whole window (up to blockSize ids) every step.
+export async function nextLogits(ort, session, ids, blockSize, config) {
   const ctx = ids.slice(-blockSize);
-  const out = await session.run({ idx: idsTensor(ort, ctx) }, ["logits"]);
-  return out.logits.data;
+  const out = await session.run({ idx: idsTensor(ort, ctx), past: emptyPast(ort, config) }, ["logits"]);
+  return lastRow(out.logits);
+}
+
+// KV cache: runs only the ids not yet in `cache` ({ start, len, past }, empty object for a new poem).
+// The cache covers ids[start, start + len). When it would grow past blockSize it is rebuilt from the
+// last blockSize / 2 ids, because positions are absolute within the window (same as GPT.next_logits_cached).
+export async function nextLogitsCached(ort, session, ids, blockSize, config, cache) {
+  let start = cache.start ?? 0;
+  let len = cache.len ?? 0;
+  let past = cache.past ?? emptyPast(ort, config);
+  if (len + (ids.length - start - len) > blockSize) {
+    start = ids.length - Math.min(ids.length, Math.floor(blockSize / 2));
+    len = 0;
+    past = emptyPast(ort, config);
+  }
+  const feed = ids.slice(start + len);
+  const out = await session.run({ idx: idsTensor(ort, feed), past }, ["logits", "present"]);
+  Object.assign(cache, { start, len: len + feed.length, past: out.present });
+  return lastRow(out.logits);
 }
 
 export function sampleToken(logits, temperature, topK, rng, banned = []) {
@@ -81,7 +110,8 @@ const linesOf = (text, nLines) => text.split("\n").map((l) => l.trim()).filter(B
 // Yields { lines, done } after every generated character so the page can show the poem as it is written.
 // While lines are still missing, the model may not end the poem early (a blank line) or write a tag itself.
 // In format 2 the tag line before each couplet is inserted here, with the maqta mark on the last couplet.
-export async function* generatePoem({ ort, session, meta, vocab, poet, prompt, couplets, temperature, topK, rng, lang = "ur" }) {
+// useCache = false reruns the whole window each step (the old path, kept for comparison); the poem is the same.
+export async function* generatePoem({ ort, session, meta, vocab, poet, prompt, couplets, temperature, topK, rng, lang = "ur", useCache = true }) {
   const two = (meta.format || 1) >= 2;
   const nLines = 2 * couplets;
   const cleaned = cleanPrompt(prompt, vocab);
@@ -94,13 +124,16 @@ export async function* generatePoem({ ort, session, meta, vocab, poet, prompt, c
   let text = cleaned;
   let linesDone = 0;
   let forced = [];
+  const cache = {};   // one per poem: a new poem, poet or language starts from an empty cache
 
   for (let step = 0; step < nLines * 90; step++) {
     if (forced.length) {
       ids.push(vocab.stoi.get(forced.shift()));
       continue;
     }
-    const logits = await nextLogits(ort, session, ids, blockSize);
+    const logits = useCache
+      ? await nextLogitsCached(ort, session, ids, blockSize, meta.config, cache)
+      : await nextLogits(ort, session, ids, blockSize, meta.config);
     const banned = ids[ids.length - 1] === newline ? [...tagChars, newline] : [...tagChars];
     if (completesWordLoop(text)) banned.push(space, newline);
     const next = sampleToken(logits, temperature, topK, rng, banned);
@@ -120,10 +153,10 @@ export async function* generatePoem({ ort, session, meta, vocab, poet, prompt, c
 }
 
 // Attention of the character at index `pos` (into ids) over the characters before it.
-export async function attentionAt(ort, session, ids, pos, blockSize) {
+export async function attentionAt(ort, session, ids, pos, blockSize, config) {
   const start = Math.max(0, pos + 1 - blockSize);
   const window = ids.slice(start, pos + 1);
-  const out = await session.run({ idx: idsTensor(ort, window) }, ["attention"]);
+  const out = await session.run({ idx: idsTensor(ort, window), past: emptyPast(ort, config) }, ["attention"]);
   const [L, H, T] = out.attention.dims;
   return { start, L, H, T, data: out.attention.data };
 }

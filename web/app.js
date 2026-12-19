@@ -6,6 +6,8 @@ const $ = (id) => document.getElementById(id);
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const ort = window.ort;
+// open the page with ?cache=0 to run without the KV cache, for comparison
+const useCache = new URLSearchParams(location.search).get("cache") !== "0";
 let session, meta, vocab;
 let current = null;   // { text, ids, focus } of the last generated poem
 
@@ -57,7 +59,7 @@ async function write() {
   const t0 = performance.now();
   let result;
   for await (result of generatePoem({
-    ort, session, meta, vocab, poet, lang,
+    ort, session, meta, vocab, poet, lang, useCache,
     prompt: $("prompt").value,
     couplets: Number($("couplets").value),
     temperature: Number($("temperature").value),
@@ -87,7 +89,7 @@ async function showAttention() {
   const position = Math.min(Number($("position").value), focus.length);
   $("position-val").textContent = `${position} / ${focus.length}`;
   const pos = focus[position - 1];
-  const att = await attentionAt(ort, session, ids, pos, meta.config.block_size);
+  const att = await attentionAt(ort, session, ids, pos, meta.config.block_size, meta.config);
   const raw = combineAttention(att, $("layer").value, $("head").value);
   const max = Math.max(...raw);
   const weightAt = (i) => (i >= att.start ? raw[i - att.start] : 0);
@@ -118,7 +120,7 @@ async function init() {
   vocab = makeVocab(meta);
   const cfg = meta.config;
   $("lead").innerHTML = `A ${(meta.params / 1e6).toFixed(1)}M-parameter GPT <b>built and trained from scratch</b> on `
-    + `${meta.couplets.toLocaleString()} Urdu couplets. It writes one character at a time, in the style of the poet you pick. `
+    + `${meta.couplets.toLocaleString()} Urdu and Persian couplets. It writes one character at a time, in the style of the poet you pick. `
     + `The model runs entirely in your browser.`;
 
   const poetSelect = $("poet");

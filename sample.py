@@ -83,13 +83,18 @@ def model_text(meta, poet, lines, lang="ur"):
 
 
 @torch.no_grad()
-def write_poem(model, meta, poet, prompt="", couplets=2, temperature=0.8, top_k=20, device="cpu", lang="ur"):
+def write_poem(model, meta, poet, prompt="", couplets=2, temperature=0.8, top_k=20, device="cpu", lang="ur",
+               use_cache=True):
     """Returns the generated misre (lines) as a list of strings, starting with the prompt if given.
 
     While lines are still missing, the model may not end the poem early (a blank line) or start a
     tag on its own, so it always writes the requested number of couplets. In format 2 the tag line
     before each couplet is inserted here, with the maqta mark on the last couplet.
+
+    use_cache=True runs only the new characters through the model each step (KV cache); False reruns
+    the whole window. Both give the same poem for the same seed while the text fits in block_size.
     """
+    cache = {}
     stoi, itos = meta["stoi"], meta["itos"]
     two = meta.get("format", 1) >= 2
     prompt = "".join(c for c in prompt.strip() if c in stoi and c not in "<>\n")
@@ -106,8 +111,11 @@ def write_poem(model, meta, poet, prompt="", couplets=2, temperature=0.8, top_k=
         if forced:
             idx = torch.cat((idx, torch.tensor([[stoi[forced.pop(0)]]], device=device)), dim=1)
             continue
-        logits, _ = model(idx[:, -model.config.block_size:])
-        logits = logits[0, -1, :] / max(temperature, 1e-5)
+        if use_cache:
+            logits = model.next_logits_cached(idx, cache)[0] / max(temperature, 1e-5)
+        else:
+            logits, _ = model(idx[:, -model.config.block_size:])
+            logits = logits[0, -1, :] / max(temperature, 1e-5)
         logits[tag_chars] = -float("inf")
         if idx[0, -1].item() == newline:
             logits[newline] = -float("inf")

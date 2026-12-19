@@ -41,19 +41,27 @@ class Head(nn.Module):
         self.keep_attention = False
         self.attention = None
 
-    def forward(self, x):
+    def forward(self, x, past_kv=None):
+        """x holds only the new tokens. past_kv = (k, v) of the tokens before them, each (B, P, head_size).
+        Returns the output for the new tokens and the keys/values of all P + T tokens."""
         B, T, C = x.shape
         k = self.key(x)    # (B, T, head_size)
-        q = self.query(x)  # (B, T, head_size)
+        q = self.query(x)  # (B, T, head_size), queries only for the new tokens
+        v = self.value(x)  # (B, T, head_size)
+        past_len = 0
+        if past_kv is not None:
+            past_len = past_kv[0].shape[1]
+            k = torch.cat((past_kv[0], k), dim=1)   # (B, P + T, head_size)
+            v = torch.cat((past_kv[1], v), dim=1)
         # affinities, scaled by 1/sqrt(head_size) so softmax stays diffuse at initialization
-        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5  # (B, T, T)
-        wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
+        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5  # (B, T, P + T)
+        # new token i sits at absolute position past_len + i: it sees every past token and new tokens <= i
+        wei = wei.masked_fill(self.tril[past_len:past_len + T, :past_len + T] == 0, float("-inf"))
         wei = F.softmax(wei, dim=-1)
         if self.keep_attention:
             self.attention = wei.detach()
         wei = self.dropout(wei)
-        v = self.value(x)  # (B, T, head_size)
-        return wei @ v     # (B, T, head_size)
+        return wei @ v, (k, v)   # (B, T, head_size)
 
 
 class MultiHeadAttention(nn.Module):
@@ -66,9 +74,11 @@ class MultiHeadAttention(nn.Module):
         self.proj = nn.Linear(config.n_embd, config.n_embd)
         self.dropout = nn.Dropout(config.dropout)
 
-    def forward(self, x):
-        out = torch.cat([h(x) for h in self.heads], dim=-1)  # (B, T, n_embd)
-        return self.dropout(self.proj(out))
+    def forward(self, x, past_kv=None):
+        """past_kv: one (k, v) per head, or None. Returns the output and the new per-head (k, v)."""
+        results = [h(x, None if past_kv is None else past_kv[i]) for i, h in enumerate(self.heads)]
+        out = torch.cat([r[0] for r in results], dim=-1)  # (B, T, n_embd)
+        return self.dropout(self.proj(out)), [r[1] for r in results]
 
 
 class FeedForward(nn.Module):
@@ -102,10 +112,11 @@ class Block(nn.Module):
         self.ln1 = nn.LayerNorm(config.n_embd)
         self.ln2 = nn.LayerNorm(config.n_embd)
 
-    def forward(self, x):
-        x = x + self.sa(self.ln1(x))
+    def forward(self, x, past_kv=None):
+        sa, present = self.sa(self.ln1(x), past_kv)
+        x = x + sa
         x = x + self.ffwd(self.ln2(x))
-        return x
+        return x, present
 
 
 class GPT(nn.Module):
@@ -132,19 +143,67 @@ class GPT(nn.Module):
     def num_params(self):
         return sum(p.numel() for p in self.parameters())
 
-    def forward(self, idx, targets=None):
+    def forward(self, idx, targets=None, past_kv=None, use_cache=False):
+        """past_kv: the cache returned by an earlier call with use_cache=True (per layer, per head (k, v)).
+        idx then holds only the tokens after the cached ones. With use_cache=True, also returns the
+        cache covering all tokens so far; without it, the return value is (logits, loss) as in training."""
         B, T = idx.shape
+        past_len = 0 if past_kv is None else past_kv[0][0][0].shape[1]
         tok_emb = self.token_embedding_table(idx)                                       # (B, T, C)
-        pos_emb = self.position_embedding_table(torch.arange(T, device=idx.device))    # (T, C)
+        pos = torch.arange(past_len, past_len + T, device=idx.device)
+        pos_emb = self.position_embedding_table(pos)                                    # (T, C)
         x = tok_emb + pos_emb
-        x = self.blocks(x)
+        presents = []
+        for i, block in enumerate(self.blocks):
+            x, present = block(x, None if past_kv is None else past_kv[i])
+            presents.append(present)
         x = self.ln_f(x)
         logits = self.lm_head(x)                                                        # (B, T, vocab_size)
 
         loss = None
         if targets is not None:
             loss = F.cross_entropy(logits.view(B * T, -1), targets.view(B * T))
+        if use_cache:
+            return logits, loss, presents
         return logits, loss
+
+    @staticmethod
+    def cache_len(past_kv):
+        return 0 if past_kv is None else past_kv[0][0][0].shape[1]
+
+    @torch.no_grad()
+    def next_logits_cached(self, idx, state):
+        """Logits for the last token of idx, reusing state = {"start": ..., "past": ...} between calls.
+
+        The cache covers idx[:, start:start + cache_len]. Only tokens after it are run. When the cache
+        would grow past block_size, it is rebuilt from the last block_size // 2 tokens: positions are
+        absolute within the window, so shifting the window invalidates every cached key and value.
+        """
+        bs = self.config.block_size
+        start, past = state.get("start", 0), state.get("past")
+        new = idx.size(1) - start - self.cache_len(past)
+        if self.cache_len(past) + new > bs:
+            start, past = idx.size(1) - min(idx.size(1), bs // 2), None
+        logits, _, past = self(idx[:, start + self.cache_len(past):], past_kv=past, use_cache=True)
+        state["start"], state["past"] = start, past
+        return logits[:, -1, :]
+
+    @torch.no_grad()
+    def generate_cached(self, idx, max_new_tokens, temperature=1.0, top_k=None, stop_token=None):
+        """Same as generate(), but each step only runs the new token through the model (KV cache).
+        Identical output to generate() as long as the sequence fits in block_size."""
+        state = {}
+        for _ in range(max_new_tokens):
+            logits = self.next_logits_cached(idx, state) / max(temperature, 1e-5)
+            if top_k is not None:
+                v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
+                logits[logits < v[:, [-1]]] = -float("inf")
+            probs = F.softmax(logits, dim=-1)
+            idx_next = torch.multinomial(probs, num_samples=1)
+            idx = torch.cat((idx, idx_next), dim=1)
+            if stop_token is not None and idx.size(1) >= 2 and (idx[0, -2:] == stop_token).all():
+                break
+        return idx
 
     @torch.no_grad()
     def generate(self, idx, max_new_tokens, temperature=1.0, top_k=None, stop_token=None):
@@ -170,5 +229,6 @@ class GPT(nn.Module):
                 head.attention = None
 
     def attention_maps(self):
-        """Attention weights from the last forward pass: list over layers of (n_head, T, T) for batch item 0."""
+        """Attention weights from the last forward pass: list over layers of (n_head, T, P + T) for batch
+        item 0, where T is the number of tokens passed in and P the number of cached ones."""
         return [torch.stack([h.attention[0] for h in block.sa.heads]) for block in self.blocks]

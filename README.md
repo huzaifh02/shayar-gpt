@@ -7,14 +7,14 @@ No pretrained weights, no fine-tuning of someone else's model: the tokenizer, th
 - **Live demo:** [huggingface.co/spaces/huzaifh02/shayar-gpt](https://huggingface.co/spaces/huzaifh02/shayar-gpt). The model runs entirely in your browser.
 - **Model weights:** [huggingface.co/huzaifh02/shayar-gpt](https://huggingface.co/huzaifh02/shayar-gpt) (PyTorch and ONNX)
 
-![Shayar-GPT demo](assets/demo.png)
+I trained four versions, from 3.2M parameters on a Mac to 10.9M on a Colab T4. The biggest lesson: **lower validation loss didn't mean better Urdu**. The model got better at predicting the tags I added. When I scored just the verse, the improvement disappeared.
 
 ## What it does
 
 - **Writes as a chosen poet.** Every couplet in the training data is preceded by a tag such as `<غالب|ur>`. At generation time the tag of the poet you pick is inserted before each couplet, and the model writes in that voice.
 - **Signs where a poet signs.** The last couplet of a ghazal (the maqta) carries the poet's pen name (takhallus). Complete ghazals in the training data mark it with `<غالب|ur|مقطع>`, so the model learns to put the signature there.
-- **Keeps the refrain.** Ghazals are kept whole and the model reads 512 characters of context (about six couplets), so it can hold the radif across couplets.
-- **Urdu or Persian, on request.** A language tag (`ur`/`fa`) lets you ask for Iqbal in Persian. Asked for Urdu, it never drifts into Persian.
+- **Learns repeated endings.** The model reads 512 characters of context (about six couplets). It often repeats the last word, but doesn't always maintain the full refrain (radif).
+- **Urdu or Persian, on request.** A language tag (`ur`/`fa`) lets you ask for Iqbal in either language.
 - **Shows what it looks at.** For any character of a poem, the demo shows how much attention it paid to every earlier character, including the tag lines.
 - **Runs in the browser.** The model is exported to ONNX and runs with ONNX Runtime Web; the demo is a static page with no server.
 
@@ -46,11 +46,11 @@ From the final model (v3), temperature 0.8, unedited. Only the last couplet of e
 آباد ہیں اب اسی انداز ہستی میری خاکستر کا
 ```
 
-The vocabulary, imagery and form are right; the grammar often isn't, and the meaning wanders. That's the limit of a 10.9M-parameter model that learns Urdu one character at a time from 7 million characters of poetry.
+The model picks up poetic vocabulary and imagery, but the grammar, meter and meaning are often off.
 
 ## Results across versions
 
-Each version changed one thing and was measured with the same scripts: [`eval_poets.py`](eval_poets.py) (does the poet tag change the predictions, on 500 held-out poems) and [`metrics.py`](metrics.py) (100 generated 5-couplet poems scored against real held-out poetry).
+I compared versions using [`eval_poets.py`](eval_poets.py) (500 held-out poems) and [`metrics.py`](metrics.py) (100 generated 5-couplet poems per version, compared with held-out poetry). Signature placement and identity are measured only among poems with a marked signature. The Iqbal language check uses a heuristic on 10 poems per language.
 
 | Version | What changed |
 | :--- | :--- |
@@ -76,8 +76,8 @@ Each version changed one thing and was measured with the same scripts: [`eval_po
 What this shows:
 - **More data (v1 → v2) improved style:** the signature named the right poet far more often (17% → 45%).
 - **The data format (v2 → v3) improved form:** the signature moved into the last couplet (9% → 70%), the refrain held (43% → 84%), and the poet tag worked better, most of all for poets with little data (78% → 89%).
-- **Grammar did not move from v2 to v3** (verse loss 1.43 vs 1.44). v3's gains are in control, not language. The next step for grammar would be a subword (BPE) tokenizer or pretraining on general Urdu text.
-- **Nothing is copied.** Not one 6-word sequence of the generated poems appears in the training data.
+- **Verse loss barely moved from v2 to v3** (1.43 vs 1.44). This measures next-character prediction, not grammatical correctness.
+- **Overlap was low.** Six-word and whole-line matches with the training set rounded to 0.0% on these samples. This doesn't rule out memorization.
 - **Caveat:** radif consistency is above real poetry, which suggests the model repeats line endings more rigidly than poets do. The metric doesn't yet check that the rhyming word before the refrain (qafia) changes.
 
 Two sampling rules apply to every version: poems always get the requested number of couplets, and a word may not repeat three times in a row. That second rule took loops like `باک باک باک` from 5% of poems to 0%; a usual repetition penalty would instead punish common letters and the refrain in a character-level model.
@@ -87,16 +87,16 @@ Two sampling rules apply to every version: poems always get the requested number
 | Problem | What I did |
 | :--- | :--- |
 | The 10.8M model trained at 4.5 s/step on an Apple M1 (about 6 hours per run) | Trained on a free Colab T4 instead, with checkpoints in Google Drive. One run disconnected at step 4,251 and resumed from there. |
-| Hugging Face charges for server-backed (Gradio) demos | Exported the model to ONNX and ran it in the browser with ONNX Runtime Web, on a free static Space |
+| I wanted a demo without a running inference server | Exported the model to ONNX and ran it in the browser with ONNX Runtime Web, on a free static Space |
 | Some poems stopped after one line | Generation may not end a poem before the requested number of couplets |
 | Word loops (`باک باک باک`); a standard repetition penalty would punish common letters and the refrain in a character model | Blocked only a word's third consecutive repeat: loops 5% → 0% |
 | The signature (takhallus) landed in random couplets, because training cut ghazals into 5-couplet chunks | Kept ghazals whole and tagged the final couplet: in the last couplet 9% → 70% |
 | Iqbal drifted into Persian unprompted | Detected the language per block and added a language tag: Persian only when asked |
-| Validation loss improved from 1.32 to 1.12 in v3, which looked like a big win | Scored verse characters only: grammar hadn't changed. The gain came from easy-to-predict tag lines. |
+| Validation loss improved from 1.32 to 1.12 in v3, which looked like a big win | Scored verse characters only: the gain disappeared when I excluded the easy-to-predict tags. |
 
 ## The bottleneck
 
-The model's style and form improved with every version, but its grammar stopped improving at v2. The limit is data, not the code. A common rule of thumb for language models is about 20 training tokens per parameter. This model has 10.9M parameters and 7.4M training characters: **less than one token per parameter**. There isn't enough Urdu poetry to learn the language from, so the model learns vocabulary, imagery and form instead. Karpathy's identical model on Shakespeare stops at the same place (validation loss 1.47), and his suggestion there is to fine-tune a pretrained GPT-2.
+The model's style and form improved with every version, but its grammar stopped improving at v2. The limit is data, not the code. A common rule of thumb for language models is about 20 training tokens per parameter. This model has 10.9M parameters and 7.4M training characters: **less than one unique token per parameter** (training saw about 164M characters, roughly 22 passes over the same poems). There isn't enough Urdu poetry to learn the language from, so the model learns vocabulary, imagery and form instead. Karpathy's same-size model on Shakespeare hits the same kind of wall (validation loss 1.47 on English, so not directly comparable), and his suggestion there is to fine-tune a pretrained GPT-2.
 
 Fixing grammar while keeping the project from scratch would take two things: pretraining on a large general Urdu corpus before the poetry, and a subword (BPE) tokenizer so that words, not single characters, become the units the model learns.
 
@@ -127,6 +127,26 @@ idx (B, T)  ->  token embedding + positional embedding     (B, T, 384)
 
 v3: 6 layers, 6 heads, 384 channels, 512-character context, dropout 0.2, 10.9M parameters. Trained for 10,000 steps (batch 32 × 512) on a free Colab T4, with AdamW, warmup and cosine decay, gradient clipping and float16 autocast.
 
+The [v3 training curve](https://huggingface.co/huzaifh02/shayar-gpt/blob/main/loss.png) includes tag characters. The published checkpoint is from step 9,700 (best validation loss 1.1219), not the final step.
+
+## Inference: KV cache
+
+Without a cache, every new character reruns the model over the whole context (up to 512 characters). With the cache, the keys and values of earlier characters are kept, and each step runs only the new character, so its query attends to the cached keys. Queries are never cached. The browser downloads a single ONNX graph that handles both cases: it takes the cache as an input (`past`, which may be empty) and returns the extended one (`present`). When a poem outgrows the 512-character window, the cache is rebuilt from the last 256 characters, because positions are absolute within the window.
+
+Three fixed-seed poems matched byte for byte with and without caching in both `export_web.py` (PyTorch) and `web/bench.mjs` (the browser's `shayar.js`). The export also checks logits at positions 1, 50, 300 and 511 against a tolerance of 1e-4. Beyond 512 characters, cached and uncached text can diverge: the uncached path slides a full window while the cache restarts with half a window.
+
+Time for one next-character prediction on an Apple M1 CPU, 20-run averages after warmup. These calls request logits only, excluding prompt prefill and returning the updated cache to the caller. They measure a single step, not end-to-end browser speed.
+
+| Context | Uncached | Cached | Speed-up |
+| :---: | ---: | ---: | :---: |
+| 64 | 22.1 ms | 4.3 ms | 5.1x |
+| 256 | 77.4 ms | 6.0 ms | 13.0x |
+| 512 | 168.6 ms | 7.6 ms | 22.3x |
+
+(onnxruntime 1.32 in Python, `bench.py`. Through `shayar.js` on onnxruntime-node: 4.1x, 10.4x and 16.2x.) A whole 3-couplet poem in `shayar.js` took 1.0–2.2 s cached against 4.6–10.7 s uncached.
+
+A full cache is n_layer × 2 × block_size × n_embd × 4 bytes = 6 × 2 × 512 × 384 × 4 = 9,437,184 bytes (9.0 MiB).
+
 ## My contribution
 
 The model architecture and training loop follow Karpathy's lecture. Everything around them was designed, built and measured in this project:
@@ -149,7 +169,7 @@ python metrics.py --ckpt out-full/ckpt.pt
 python app.py                          # local demo, at http://127.0.0.1:7860
 ```
 
-For the full model, open [`colab_train.ipynb`](https://colab.research.google.com/github/huzaifh02/shayar-gpt/blob/main/colab_train.ipynb) in Google Colab, select a **T4 GPU** runtime and run all cells. Checkpoints are saved to Google Drive, so a disconnect only costs the steps since the last evaluation.
+For the full model, open [`colab_train.ipynb`](https://colab.research.google.com/github/huzaifh02/shayar-gpt/blob/main/colab_train.ipynb) in Google Colab and select a **T4 GPU** runtime. The notebook saves to `MyDrive/shayar-gpt/out-full-v3/`. Use `last.pt` to resume training and `ckpt.pt` for inference. The local examples assume you copied the best checkpoint into `out-full/`; if you kept the folder as `out-gdrive-v3/`, pass `--ckpt out-gdrive-v3/ckpt.pt` instead.
 
 To publish the weights and the browser demo (needs a free Hugging Face account):
 
@@ -169,8 +189,9 @@ python publish_hf.py --ckpt out-full/ckpt.pt
 | `eval_poets.py` | Checks that the poet tag changes the model's predictions |
 | `metrics.py` | Radif, takhallus placement, language control and copying, next to real poetry |
 | `export.py` | Strips optimizer state to make a small checkpoint |
-| `export_web.py` | Exports the model to ONNX and checks it against PyTorch |
-| `web/` | The in-browser demo (`shayar.js` mirrors `sample.py`) |
+| `export_web.py` | Exports the model to ONNX (with KV-cache inputs) and checks it against PyTorch |
+| `bench.py` | Times one generation step with and without the KV cache (onnxruntime, CPU) |
+| `web/` | The in-browser demo (`shayar.js` mirrors `sample.py`); `bench.mjs` checks and benchmarks it under Node.js |
 | `app.py` | The same demo as a local Gradio app |
 | `publish_hf.py` | Uploads the weights and deploys the static demo Space |
 | `colab_train.ipynb` | Full training run on Google Colab's free GPU |

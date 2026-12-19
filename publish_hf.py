@@ -15,7 +15,7 @@ import os
 import tempfile
 
 import torch
-from huggingface_hub import HfApi
+from huggingface_hub import CommitOperationAdd, HfApi
 
 from export_web import export
 
@@ -36,38 +36,54 @@ short_description: A GPT trained from scratch that writes Urdu poetry
 
 # Shayar-GPT · شاعر جی پی ٹی
 
-A {params:.1f}M-parameter GPT built and trained from scratch on {couplets:,} Urdu couplets.
-Pick a poet and it writes in that style, one character at a time, entirely in your browser.
+A {params:.1f}M-parameter GPT trained from scratch on {couplets:,} couplets.
+Try Ghalib, Meer or Iqbal in Urdu, or Iqbal in Persian. Generation runs entirely
+in your browser with ONNX Runtime Web and a KV cache.
 
 Code: {github} · Weights: https://huggingface.co/{model_repo}
 """
 
 MODEL_CARD = """---
-language: ur
+language: [ur, fa]
 license: mit
 tags: [urdu, poetry, gpt, from-scratch, character-level, ghazal, onnx]
 ---
 
 # Shayar-GPT
 
-A character-level GPT trained **from scratch** on {couplets:,} Urdu couplets from {n_poets} poets
-(Ghalib, Iqbal, Faiz, Meer, Jaun Elia and more), following Karpathy's *Let's build GPT*.
+A character-level GPT trained **from scratch** on {couplets:,} Urdu and Persian couplets,
+following Karpathy's *Let's build GPT*. The demo offers Ghalib, Meer and Iqbal.
 
 - Parameters: {params:.2f}M ({n_layer} layers, {n_head} heads, {n_embd} channels, context {block_size})
 - Vocabulary: {vocab_size} characters
-- Validation loss: {val_loss:.4f} (cross-entropy per character)
+- Validation loss: {val_loss:.4f} (cross-entropy per character, including tags)
 
 Files:
 - `shayar-gpt.pt`: PyTorch weights, config and vocabulary (load with `sample.load_model` from the GitHub repo)
-- `model.onnx` + `meta.json`: the same model for ONNX Runtime; returns next-character logits and attention for the last position
+- `model.onnx` + `meta.json`: the same model for ONNX Runtime, with a KV cache and an attention viewer
 
-Start the text with a poet tag such as `<غالب>` followed by a newline and the model continues in that poet's style.
+{prompt}
+
+The ONNX graph takes `idx` (int64, `[1, T]`) and `past` (float32, `[layers, 2, heads, P, head_size]`).
+Start with `P=0` and pass the returned `present` as `past` alongside the next character.
+The other outputs are `logits` and the last position's `attention`.
+
+The model often repeats a refrain, but grammar, meaning and meter are unreliable.
+
 Code, data pipeline and training notebook: {github}
 
 Demo: https://huggingface.co/spaces/{space_repo}
 
 Poetry data collected by the Rekhta Foundation (https://www.rekhta.org). Educational, non-commercial project.
 """
+
+
+def publish(api, repo, repo_type, files):
+    # The JS client and graph must switch to the new input/output names together.
+    operations = [CommitOperationAdd(path_in_repo=name, path_or_fileobj=content)
+                  for name, content in files.items()]
+    api.create_commit(repo_id=repo, repo_type=repo_type, operations=operations,
+                      commit_message="Publish Shayar-GPT with KV-cached ONNX inference")
 
 
 def main():
@@ -93,7 +109,10 @@ def main():
         onnx_path, meta_path = os.path.join(tmp, "model.onnx"), os.path.join(tmp, "meta.json")
 
         api.create_repo(model_repo, exist_ok=True)
-        card = MODEL_CARD.format(couplets=couplets, n_poets=len(meta["poets"]), params=params,
+        prompt = ("Prefix each couplet with a tag and newline, e.g. `<غالب|ur>`. "
+                  "Use `<غالب|ur|مقطع>` for the last couplet or `<اقبال|fa>` for Iqbal in Persian."
+                  if meta.get("format", 1) >= 2 else "Start with a poet tag such as `<غالب>` followed by a newline.")
+        card = MODEL_CARD.format(couplets=couplets, prompt=prompt, params=params,
                                  val_loss=ckpt["val_loss"], github=GITHUB_URL, space_repo=space_repo,
                                  vocab_size=cfg["vocab_size"], n_layer=cfg["n_layer"], n_head=cfg["n_head"],
                                  n_embd=cfg["n_embd"], block_size=cfg["block_size"])
@@ -102,8 +121,7 @@ def main():
         loss_png = os.path.join(os.path.dirname(args.ckpt), "loss.png")
         if os.path.exists(loss_png):
             model_files["loss.png"] = loss_png
-        for path_in_repo, content in model_files.items():
-            api.upload_file(path_or_fileobj=content, path_in_repo=path_in_repo, repo_id=model_repo)
+        publish(api, model_repo, "model", model_files)
         print(f"model: https://huggingface.co/{model_repo}")
 
         api.create_repo(space_repo, repo_type="space", space_sdk="static", exist_ok=True)
@@ -111,8 +129,7 @@ def main():
         space_files = {"README.md": readme.encode(), "model.onnx": onnx_path, "meta.json": meta_path}
         for f in ("index.html", "app.js", "shayar.js"):
             space_files[f] = os.path.join(HERE, "web", f)
-        for path_in_repo, content in space_files.items():
-            api.upload_file(path_or_fileobj=content, path_in_repo=path_in_repo, repo_id=space_repo, repo_type="space")
+        publish(api, space_repo, "space", space_files)
         print(f"demo:  https://huggingface.co/spaces/{space_repo}")
 
 
